@@ -1,21 +1,9 @@
-# Control de Cobros — GestorPro (Paquete Actualizado)
+# Control de Cobros — GestorPro (Versión Rápida)
 
 Desarrollado por **Joelbi José Salazar Vargas**.
 
-## Planes y Reglas de GestorPro Integrados
-- **1 mes gratis de prueba** por negocio desde su fecha de ingreso (30 días), con todas las funciones y sincronización en la nube habilitadas.
-- **Plan 1 — Individual ($6/mes):** 1 usuario (Solo Dueño).
-- **Plan 2 — Negocio ($10/mes):** Dueño + hasta 2 Empleados.
-- **Plan 3 — Empresa ($23/mes):** Dueños/Socios (hasta 3) + Encargado (1) + hasta 5 Empleados.
-- **Empleados extra:** **+$2/mes** por cada empleado adicional sincronizado.
-- **Cobro mensual:** Calculado en USD y convertido a moneda local según la tasa BCV, con bloqueo automático por vencimiento o inhabilitación manual (`stores/{storeId}` y `lock_schedules/{storeId}` en Firebase `gestor-pro-venezuela`).
-- **Pago Móvil oficial:** Banco `0102` • Teléfono `04121988110` • C.I./RIF `30022433`.
-
-## Archivos Incluidos
-- `index.html`: Aplicación PWA completa de Control de Cobros conectada al proyecto Firebase `gestor-pro-venezuela` y con respaldo local offline.
-- `manifest.json`: Configuración PWA (`./index.html`, `./icono-192.png`, `./icono-512.png`).
-- `styles.css`: Estilos encapsulados con `@layer base`.
-- `sw.js`: Service Worker para funcionamiento offline y caché.
-- `README.md`: Documentación del paquete.
-
-*(Conserva `./icono-192.png` y `./icono-512.png` en la raíz del repositorio).*
+## Qué hace esta versión
+- **Botones de 1 toque para planes:** Plan 1 ($6), Plan 2 ($10) y Plan 3 ($23).
+- **Empleados extra (+$2 c/u) con botones `+` y `−`:** suma o resta empleados extra y muestra el total de empleados y mensualidad al instante.
+- **Autocalculo según lo que te paguen:** escribe el monto que te pagaron en USD o en Bs. (con la tasa BCV) y detecta automáticamente el plan y los empleados extra.
+- **Botones directos en cada negocio:** `+30 días`, `➕ 1 Extra (+$2)`, `Cambiar Plan` y `Bloquear / Desbloquear`, sincronizando `stores/{storeId}` y `lock_schedules/{storeId}` en Firebase.

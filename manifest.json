@@ -7,7 +7,7 @@
   "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#1e3a8a",
-  "description": "Panel de control de suscripciones, planes ($6 / $10 / $23 + $2/empleado extra), vencimientos, bloqueo y verificación de Pago Móvil para GestorPro.",
+  "description": "Activa planes ($6 / $10 / $23) y autoriza empleados extra (+$2 c/u) con un toque según lo que te paguen.",
   "icons": [
     {
       "src": "./icono-192.png",

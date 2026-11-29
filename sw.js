@@ -1,4 +1,4 @@
-const CACHE_NAME = 'control-cobros-gestorpro-v1';
+const CACHE_NAME = 'control-cobros-facil-v2';
 const ASSETS = [
   './',
   './index.html',
