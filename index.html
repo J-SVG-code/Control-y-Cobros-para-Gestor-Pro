@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Control de Cobros — GestorPro</title>
+  <title>Control de Cobros — Gestor Pro</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icono-192.png" />
   <link rel="apple-touch-icon" href="./icono-192.png" />
@@ -20,10 +20,10 @@
         <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-900 font-black flex items-center justify-center">💼</div>
         <div>
           <h3 id="aviso-titulo" class="text-sm font-black text-slate-900">Control de Cobros</h3>
-          <p class="text-[10px] text-slate-400">GestorPro • Joelbi José Salazar Vargas</p>
+          <p class="text-[10px] text-slate-400">Gestor Pro • Joelbi José Salazar Vargas</p>
         </div>
       </div>
-      <p id="aviso-mensaje" class="text-xs text-slate-600 leading-relaxed"></p>
+      <p id="aviso-mensaje" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line"></p>
       <button type="button" onclick="cerrarAviso()" class="w-full bg-blue-900 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-blue-800 transition">
         Entendido
       </button>
@@ -37,7 +37,7 @@
         <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-950 text-white flex items-center justify-center text-2xl shadow">
           🔐
         </div>
-        <h1 class="text-base font-black text-slate-900">Control de Cobros — GestorPro</h1>
+        <h1 class="text-base font-black text-slate-900">Control de Cobros — Gestor Pro</h1>
         <p class="text-[11px] text-slate-500">Acceso restringido al administrador autorizado</p>
       </div>
 
@@ -60,7 +60,7 @@
           Ingresar al Panel
         </button>
       </form>
-      <p class="text-[10px] text-center text-slate-400">Solo autorizado para joelvysalazar@gmail.com</p>
+      <p class="text-[10px] text-center text-slate-400">Solo autorizado para joelvysalazar@gmail.com • UID RhijOZhr1MSJYgNu73YxjiAZffL2</p>
     </div>
   </section>
 
@@ -99,7 +99,7 @@
       <!-- Resumen rápido -->
       <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <p class="text-[10px] font-bold text-slate-500">Clientes</p>
+          <p class="text-[10px] font-bold text-slate-500">Clientes / Negocios</p>
           <p id="kpi-total" class="text-lg font-black text-slate-900 mt-0.5">0</p>
         </div>
         <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
@@ -136,6 +136,9 @@
         </button>
         <button type="button" id="tab-pagos" onclick="cambiarPestana('pagos')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
           📲 Pagos Pendientes (<span id="badge-pendientes">0</span>)
+        </button>
+        <button type="button" id="tab-usuarios" onclick="cambiarPestana('usuarios')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+          👤 Usuarios (<span id="badge-usuarios">0</span>)
         </button>
       </nav>
 
@@ -234,7 +237,7 @@
         <!-- Lista de negocios con acciones de 1 toque -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
           <div class="flex flex-col sm:flex-row gap-2">
-            <input type="text" id="buscar-negocio" oninput="renderNegocios()" class="flex-1 p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar negocio por nombre o ID..." />
+            <input type="text" id="buscar-negocio" oninput="renderNegocios()" class="flex-1 p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar negocio por nombre, dueño o ID..." />
             <select id="filtro-negocio" onchange="renderNegocios()" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-bold">
               <option value="todos">Todos</option>
               <option value="activos">Activos / Prueba</option>
@@ -260,14 +263,29 @@
         </div>
       </section>
 
+      <!-- ==================== USUARIOS REGISTRADOS ==================== -->
+      <section id="sec-usuarios" class="space-y-3 hidden">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">👤 Usuarios en Firestore (users)</h2>
+            <button type="button" onclick="sincronizarTodoNube()" class="text-xs font-bold bg-blue-50 text-blue-900 px-3 py-1.5 rounded-xl border border-blue-200">
+              🔄 Actualizar
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Permite ver las cuentas registradas en <code>users</code> y vincular rápidamente su tienda o ID si aún no figura activa.</p>
+          <input type="text" id="buscar-usuario" oninput="renderUsuarios()" class="w-full p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar usuario por nombre, correo, teléfono o UID..." />
+          <div id="lista-usuarios" class="space-y-2.5"></div>
+        </div>
+      </section>
+
     </main>
 
     <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500">
-      Control de Cobros — GestorPro • <b>Joelbi José Salazar Vargas</b>
+      Control de Cobros — Gestor Pro • <b>Joelbi José Salazar Vargas</b>
     </footer>
   </div>
 
-  <!-- ==================== FIREBASE ==================== -->
+  <!-- ==================== FIREBASE (TIEMPO REAL + SINCRONIZACIÓN) ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
     import {
@@ -276,6 +294,7 @@
       setDoc,
       getDocs,
       collection,
+      onSnapshot,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
     import {
@@ -286,6 +305,10 @@
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
     const ADMIN_EMAIL = "joelvysalazar@gmail.com";
+    const ADMIN_UIDS = [
+      "RhijOZhr1MSJYgNu73YxjiAZffL2",
+      "rhijOZhr1MSJYgNu73YxjiAZffL2"
+    ];
 
     const firebaseConfig = {
       apiKey: "AIzaSyAtFPX1nB7dLgbQWAHBnqv3N2-hL5eWHgo",
@@ -304,7 +327,24 @@
     const appPrincipal = document.getElementById("app-principal");
     const loginError = document.getElementById("login-error");
 
+    let unsubscribers = [];
+
+    function esUsuarioAdminAutorizado(user) {
+      if (!user) return false;
+      const correo = (user.email || "").trim().toLowerCase();
+      const uid = String(user.uid || "").trim();
+      return correo === ADMIN_EMAIL || ADMIN_UIDS.includes(uid);
+    }
+
+    function limpiarSuscriptores() {
+      unsubscribers.forEach((unsub) => {
+        try { if (typeof unsub === "function") unsub(); } catch (_) {}
+      });
+      unsubscribers = [];
+    }
+
     function mostrarLogin(msgError = "") {
+      limpiarSuscriptores();
       appPrincipal.classList.add("hidden");
       pantallaLogin.classList.remove("hidden");
       if (msgError) {
@@ -315,11 +355,174 @@
       }
     }
 
-    function mostrarApp(email) {
+    function mostrarApp(user) {
       pantallaLogin.classList.add("hidden");
       appPrincipal.classList.remove("hidden");
       const correoEl = document.getElementById("admin-correo-activo");
-      if (correoEl) correoEl.innerText = email;
+      if (correoEl) {
+        correoEl.innerText = `${user.email || ADMIN_EMAIL} • UID: ${user.uid}`;
+      }
+    }
+
+    function timestampToMs(val) {
+      if (!val) return 0;
+      if (typeof val === "number") return val;
+      if (typeof val === "string") {
+        const parsed = Date.parse(val);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      }
+      if (typeof val === "object" && typeof val.toMillis === "function") {
+        return val.toMillis();
+      }
+      if (typeof val === "object" && typeof val.seconds === "number") {
+        return val.seconds * 1000;
+      }
+      return 0;
+    }
+
+    // Normaliza cualquier documento de negocio guardado desde Gestor Pro (stores o negocios)
+    function normalizarDocNegocio(docId, data) {
+      const d = data || {};
+      const sid = String(d.storeId || d.id || docId || "").trim().toUpperCase();
+      const nombre = d.nombre || d.storeName || d.negocio || d.name || sid;
+      let planRaw = String(d.planId || d.plan || "plan1").toLowerCase().replace("_", "");
+      if (!["plan1", "plan2", "plan3"].includes(planRaw)) planRaw = "plan1";
+
+      let vencMs = Number(
+        d.lockDateMs ||
+        d.paidUntil ||
+        d.trialEndsAt ||
+        d.fechaVencimientoMs ||
+        timestampToMs(d.lockDate) ||
+        timestampToMs(d.fechaVencimiento) ||
+        0
+      );
+
+      return {
+        ...d,
+        id: sid,
+        storeId: sid,
+        nombre,
+        ownerUid: d.ownerUid || d.uid || d.userId || "",
+        planId: planRaw,
+        extraEmployees: Math.max(0, parseInt(d.extraEmployees || d.empleadosExtra || 0, 10) || 0),
+        lockDateMs: vencMs,
+        paidUntil: vencMs
+      };
+    }
+
+    function normalizarDocUsuario(docId, data) {
+      const d = data || {};
+      const uid = String(d.uid || docId || "").trim();
+      const nombre = d.nombre || d.displayName || d.fullName || d.name || d.email || uid;
+      const storeId = String(d.storeId || d.activeStoreId || d.negocioId || "").trim().toUpperCase();
+      return {
+        ...d,
+        uid,
+        nombre,
+        email: d.email || "",
+        telefono: d.telefono || d.phone || "",
+        storeId
+      };
+    }
+
+    function activarEscuchasTiempoReal() {
+      limpiarSuscriptores();
+      if (!navigator.onLine || !esUsuarioAdminAutorizado(auth.currentUser)) return;
+
+      const mapaStores = new Map();
+      const mapaNegocios = new Map();
+      let usuariosCache = [];
+
+      function publicarNegociosFusionados() {
+        const combinado = [];
+        mapaStores.forEach((v) => combinado.push(v));
+        mapaNegocios.forEach((v) => combinado.push(v));
+
+        // Si existen usuarios con storeId que aún no tienen documento en stores, incluirlos como referencia
+        usuariosCache.forEach((u) => {
+          if (u.storeId && !mapaStores.has(u.storeId) && !mapaNegocios.has(u.storeId)) {
+            combinado.push(normalizarDocNegocio(u.storeId, {
+              storeId: u.storeId,
+              nombre: u.storeName || `${u.nombre} (${u.storeId})`,
+              ownerUid: u.uid,
+              planId: u.planId || "plan1",
+              extraEmployees: u.extraEmployees || 0,
+              lockDateMs: u.lockDateMs || u.paidUntil || 0
+            }));
+          }
+        });
+
+        if (typeof window.reemplazarNegociosDesdeNube === "function") {
+          window.reemplazarNegociosDesdeNube(combinado);
+        }
+        window.marcarSync(true);
+      }
+
+      const unsubStores = onSnapshot(
+        collection(db, "stores"),
+        (snap) => {
+          mapaStores.clear();
+          snap.forEach((d) => {
+            const norm = normalizarDocNegocio(d.id, d.data());
+            if (norm.storeId) mapaStores.set(norm.storeId, norm);
+          });
+          publicarNegociosFusionados();
+        },
+        (err) => {
+          console.error("Error en snapshot stores:", err);
+          window.marcarSync(false);
+          window.mostrarAviso(
+            "Error leyendo 'stores' en Firestore (" + (err.code || err.message) + "). Verifica que las reglas estén publicadas y el UID coincida.",
+            "Permisos de Firestore"
+          );
+        }
+      );
+      unsubscribers.push(unsubStores);
+
+      const unsubNegocios = onSnapshot(
+        collection(db, "negocios"),
+        (snap) => {
+          mapaNegocios.clear();
+          snap.forEach((d) => {
+            const norm = normalizarDocNegocio(d.id, d.data());
+            if (norm.storeId) mapaNegocios.set(norm.storeId, norm);
+          });
+          publicarNegociosFusionados();
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubNegocios);
+
+      const unsubUsers = onSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          const listaUsers = [];
+          snap.forEach((d) => listaUsers.push(normalizarDocUsuario(d.id, d.data())));
+          usuariosCache = listaUsers;
+          if (typeof window.setUsuariosNube === "function") {
+            window.setUsuariosNube(listaUsers);
+          }
+          publicarNegociosFusionados();
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubUsers);
+
+      const unsubPagos = onSnapshot(
+        collection(db, "subscription_requests"),
+        (snap) => {
+          const lista = [];
+          snap.forEach((d) => lista.push({ id: d.id, ...d.data() }));
+          lista.sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+          if (typeof window.setSolicitudesPago === "function") {
+            window.setSolicitudesPago(lista);
+          }
+          window.marcarSync(true);
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubPagos);
     }
 
     // Verificar sesión exclusiva del administrador
@@ -328,16 +531,16 @@
         mostrarLogin();
         return;
       }
-      const correoUsuario = (user.email || "").trim().toLowerCase();
-      if (correoUsuario !== ADMIN_EMAIL) {
+      if (!esUsuarioAdminAutorizado(user)) {
         await signOut(auth);
-        mostrarLogin("Acceso denegado: solo el correo joelvysalazar@gmail.com está autorizado.");
+        mostrarLogin("Acceso denegado: solo el administrador autorizado puede ingresar.");
         return;
       }
 
-      mostrarApp(correoUsuario);
+      mostrarApp(user);
       if (navigator.onLine) {
         window.marcarSync(true);
+        activarEscuchasTiempoReal();
         await window.cargarDatosNube();
       }
     });
@@ -381,49 +584,41 @@
       mostrarLogin();
     };
 
-    // Normaliza cualquier documento de negocio guardado desde Gestor Pro (stores o negocios)
-    function normalizarDocNegocio(docId, data) {
-      const d = data || {};
-      const sid = String(d.storeId || d.id || docId || "").trim().toUpperCase();
-      const nombre = d.nombre || d.storeName || d.negocio || d.name || sid;
-      let planRaw = String(d.planId || d.plan || "plan1").toLowerCase().replace("_", "");
-      if (!["plan1", "plan2", "plan3"].includes(planRaw)) planRaw = "plan1";
-
-      // Detectar fecha de vencimiento/prueba en milisegundos sin importar el formato
-      let vencMs = Number(d.lockDateMs || d.paidUntil || d.trialEndsAt || d.fechaVencimientoMs || 0);
-      if (!vencMs && d.fechaVencimiento) {
-        const parsed = Date.parse(d.fechaVencimiento);
-        if (!Number.isNaN(parsed)) vencMs = parsed;
-      }
-
-      return {
-        ...d,
-        id: sid,
-        storeId: sid,
-        nombre,
-        planId: planRaw,
-        extraEmployees: Math.max(0, parseInt(d.extraEmployees || d.empleadosExtra || 0, 10) || 0),
-        lockDateMs: vencMs,
-        paidUntil: vencMs
-      };
-    }
-
     window.cargarDatosNube = async function() {
-      if (!navigator.onLine || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return;
+      if (!navigator.onLine || !esUsuarioAdminAutorizado(auth.currentUser)) return;
       try {
         const resultados = [];
-        // Leer colección principal 'stores'
         const snapStores = await getDocs(collection(db, "stores"));
         snapStores.forEach((d) => resultados.push(normalizarDocNegocio(d.id, d.data())));
 
-        // También revisar colección alternativa 'negocios' por si existen registros previos allí
         try {
           const snapNegocios = await getDocs(collection(db, "negocios"));
           snapNegocios.forEach((d) => resultados.push(normalizarDocNegocio(d.id, d.data())));
         } catch (_) {}
 
-        if (typeof window.fusionarNegociosNube === "function") {
-          window.fusionarNegociosNube(resultados);
+        try {
+          const snapUsers = await getDocs(collection(db, "users"));
+          const listaUsers = [];
+          snapUsers.forEach((d) => listaUsers.push(normalizarDocUsuario(d.id, d.data())));
+          if (typeof window.setUsuariosNube === "function") {
+            window.setUsuariosNube(listaUsers);
+          }
+          listaUsers.forEach((u) => {
+            if (u.storeId && !resultados.some(r => r.storeId === u.storeId)) {
+              resultados.push(normalizarDocNegocio(u.storeId, {
+                storeId: u.storeId,
+                nombre: u.storeName || `${u.nombre} (${u.storeId})`,
+                ownerUid: u.uid,
+                planId: u.planId || "plan1",
+                extraEmployees: u.extraEmployees || 0,
+                lockDateMs: u.lockDateMs || u.paidUntil || 0
+              }));
+            }
+          });
+        } catch (_) {}
+
+        if (typeof window.reemplazarNegociosDesdeNube === "function") {
+          window.reemplazarNegociosDesdeNube(resultados);
         }
         await window.cargarSolicitudesPagoNube();
         window.marcarSync(true);
@@ -431,23 +626,19 @@
         console.error("Error leyendo Firestore:", err);
         window.marcarSync(false);
         window.mostrarAviso(
-          "No se pudieron leer las cuentas de Firebase (" + (err.code || err.message) + "). Revisa las reglas de Firestore.",
+          "No se pudieron leer las cuentas de Firebase (" + (err.code || err.message) + "). Revisa las reglas de Firestore y el UID.",
           "Error de Sincronización"
         );
       }
     };
 
     window.cargarSolicitudesPagoNube = async function() {
-      if (!navigator.onLine || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return;
+      if (!navigator.onLine || !esUsuarioAdminAutorizado(auth.currentUser)) return;
       try {
         const snap = await getDocs(collection(db, "subscription_requests"));
         const lista = [];
         snap.forEach((d) => lista.push({ id: d.id, ...d.data() }));
-        lista.sort((a, b) => {
-          const ta = a.createdAt && typeof a.createdAt.toMillis === "function" ? a.createdAt.toMillis() : 0;
-          const tb = b.createdAt && typeof b.createdAt.toMillis === "function" ? b.createdAt.toMillis() : 0;
-          return tb - ta;
-        });
+        lista.sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
         if (typeof window.setSolicitudesPago === "function") {
           window.setSolicitudesPago(lista);
         }
@@ -455,7 +646,7 @@
     };
 
     window.guardarActivacionNube = async function(storeId, storePatch, lockPatch) {
-      if (!navigator.onLine || !storeId || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return false;
+      if (!navigator.onLine || !storeId || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
       try {
         await setDoc(doc(db, "stores", storeId), {
           ...storePatch,
@@ -480,7 +671,7 @@
     };
 
     window.actualizarEstadoPagoNube = async function(reqId, nuevoEstado) {
-      if (!navigator.onLine || !reqId || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return false;
+      if (!navigator.onLine || !reqId || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
       try {
         await setDoc(doc(db, "subscription_requests", reqId), {
           status: nuevoEstado,
@@ -503,6 +694,7 @@
 
     let negocios = JSON.parse(localStorage.getItem("cc_facil_negocios") || "[]");
     let pagos = JSON.parse(localStorage.getItem("cc_facil_pagos") || "[]");
+    let usuariosNube = JSON.parse(localStorage.getItem("cc_facil_usuarios") || "[]");
     let tasaBcv = parseFloat(localStorage.getItem("cc_facil_tasa") || "0") || 0;
     let planSeleccionado = "plan1";
 
@@ -534,6 +726,7 @@
     function guardarLocal() {
       localStorage.setItem("cc_facil_negocios", JSON.stringify(negocios));
       localStorage.setItem("cc_facil_pagos", JSON.stringify(pagos));
+      localStorage.setItem("cc_facil_usuarios", JSON.stringify(usuariosNube));
       localStorage.setItem("cc_facil_tasa", String(tasaBcv || 0));
       actualizarDatalistIds();
     }
@@ -763,6 +956,18 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function prepararUsuarioParaActivar(uid) {
+      const u = usuariosNube.find(x => x.uid === uid);
+      if (!u) return;
+      const idSugerido = u.storeId || ("USR-" + String(u.uid || "").slice(0, 8).toUpperCase());
+      document.getElementById("rap-store-id").value = idSugerido;
+      document.getElementById("rap-nombre").value = u.nombre || u.email || idSugerido;
+      document.getElementById("rap-extras").value = 0;
+      seleccionarPlanRapido("plan1");
+      cambiarPestana("cobrar");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     async function alternarBloqueo(storeId) {
       const idx = negocios.findIndex(n => (n.storeId || n.id) === storeId);
       if (idx < 0) return;
@@ -812,6 +1017,7 @@
 
       const pend = pagos.filter(p => !p.status || p.status === "pending").length;
       document.getElementById("badge-pendientes").innerText = pend;
+      document.getElementById("badge-usuarios").innerText = usuariosNube.length;
     }
 
     function renderNegocios() {
@@ -825,7 +1031,11 @@
         if (filtro === "activos" && !activo) return false;
         if (filtro === "vencidos" && activo) return false;
         if (!q) return true;
-        return String(n.storeId || "").toLowerCase().includes(q) || String(n.nombre || "").toLowerCase().includes(q);
+        return (
+          String(n.storeId || "").toLowerCase().includes(q) ||
+          String(n.nombre || "").toLowerCase().includes(q) ||
+          String(n.ownerUid || "").toLowerCase().includes(q)
+        );
       });
 
       if (lista.length === 0) {
@@ -876,6 +1086,50 @@
                 ${bloq ? "🔓 Desbloquear" : "🔒 Bloquear"}
               </button>
             </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setUsuariosNube(lista) {
+      usuariosNube = Array.isArray(lista) ? lista : [];
+      guardarLocal();
+      actualizarKpis();
+      renderUsuarios();
+    }
+
+    function renderUsuarios() {
+      const cont = document.getElementById("lista-usuarios");
+      if (!cont) return;
+      const q = (document.getElementById("buscar-usuario")?.value || "").trim().toLowerCase();
+
+      const lista = usuariosNube.filter((u) => {
+        if (!q) return true;
+        return (
+          String(u.nombre || "").toLowerCase().includes(q) ||
+          String(u.email || "").toLowerCase().includes(q) ||
+          String(u.telefono || "").toLowerCase().includes(q) ||
+          String(u.uid || "").toLowerCase().includes(q) ||
+          String(u.storeId || "").toLowerCase().includes(q)
+        );
+      });
+
+      if (lista.length === 0) {
+        cont.innerHTML = `<p class="text-xs text-slate-400 text-center py-5">No hay usuarios encontrados en Firestore.</p>`;
+        return;
+      }
+
+      cont.innerHTML = lista.map((u) => {
+        return `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <p class="font-black text-slate-900 truncate">${u.nombre || "Usuario sin nombre"}</p>
+              <p class="text-[11px] text-slate-600 truncate">${u.email || "Sin correo"} ${u.telefono ? "• " + u.telefono : ""}</p>
+              <p class="text-[10px] font-mono text-slate-400 truncate">UID: ${u.uid} ${u.storeId ? "• Tienda: " + u.storeId : ""}</p>
+            </div>
+            <button type="button" onclick="prepararUsuarioParaActivar('${u.uid}')" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">
+              ⚡ Activar
+            </button>
           </div>
         `;
       }).join("");
@@ -954,14 +1208,13 @@
       }
     }
 
-    function fusionarNegociosNube(rem) {
-      if (!Array.isArray(rem) || rem.length === 0) return;
+    function reemplazarNegociosDesdeNube(rem) {
+      if (!Array.isArray(rem)) return;
       const mapa = new Map();
-      negocios.forEach(n => mapa.set(n.storeId || n.id, n));
       rem.forEach((r) => {
         const sid = r.storeId || r.id;
         if (!sid) return;
-        mapa.set(sid, { ...(mapa.get(sid) || {}), ...r, id: sid, storeId: sid });
+        mapa.set(sid, { ...r, id: sid, storeId: sid });
       });
       negocios = Array.from(mapa.values());
       guardarLocal();
@@ -981,10 +1234,11 @@
 
     function exportarRespaldoJson() {
       const data = {
-        app: "Control de Cobros - GestorPro",
+        app: "Control de Cobros - Gestor Pro",
         exportedAt: new Date().toISOString(),
         tasaBcv,
         negocios,
+        usuarios: usuariosNube,
         pagos
       };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -997,7 +1251,7 @@
     }
 
     function cambiarPestana(tab) {
-      ["cobrar", "pagos"].forEach((t) => {
+      ["cobrar", "pagos", "usuarios"].forEach((t) => {
         document.getElementById("sec-" + t)?.classList.toggle("hidden", t !== tab);
         document.getElementById("tab-" + t)?.classList.toggle("tab-btn-active", t === tab);
       });
@@ -1013,6 +1267,7 @@
       actualizarDatalistIds();
       actualizarKpis();
       renderNegocios();
+      renderUsuarios();
       renderPagos();
     });
 

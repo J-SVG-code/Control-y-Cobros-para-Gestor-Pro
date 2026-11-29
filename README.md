@@ -1,15 +1,9 @@
-# Control de Cobros — GestorPro (Acceso Administrador Exclusivo)
+# Control de Cobros — Gestor Pro (Actualizado y Corregido)
 
 Desarrollado por **Joelbi José Salazar Vargas**.
 
-## Cambios aplicados
-1. **Inicio de sesión exclusivo con Firebase Auth (`signInWithEmailAndPassword`):**
-   - Solo permite el acceso al correo **`joelvysalazar@gmail.com`** con tu contraseña guardada en Firebase Authentication.
-   - Si intentan entrar con otro correo o sin iniciar sesión, el panel permanece oculto y cierra la sesión automáticamente.
-2. **Lectura y normalización de cuentas desde Firebase:**
-   - Al iniciar sesión, lee `stores` (y `negocios` por compatibilidad) normalizando campos como `nombre`, `storeName`, `planId`, `plan`, `extraEmployees`, `paidUntil`, `lockDateMs` y `trialEndsAt`.
-   - Si ocurre un error de permisos en Firestore, muestra un aviso claro en pantalla en lugar de fallar en silencio.
-3. **Actualización de Service Worker (`control-cobros-facil-v3`):**
-   - Limpia la caché anterior (`v2`) al abrir la app.
-4. **Archivo `firestore.rules` incluido:**
-   - Reglas listas para pegar en Firebase Console -> Firestore Database -> Reglas, otorgando control total a `joelvysalazar@gmail.com`.
+## Correcciones aplicadas
+1. **Validación de administrador con UID exacto (`RhijOZhr1MSJYgNu73YxjiAZffL2`) y respaldo por correo (`joelvysalazar@gmail.com`)** tanto en `firestore.rules` como en `index.html`.
+2. **Escucha en tiempo real (`onSnapshot`)** en `stores`, `negocios`, `users` y `subscription_requests` para que los registros ya existentes y los nuevos aparezcan automáticamente sin depender solo de tocar `Sync`.
+3. **Pestaña `Usuarios`** para visualizar las cuentas registradas en `users` y cargarlas rápidamente al formulario de activación.
+4. **Caché actualizada (`control-cobros-facil-v4`)** en `sw.js`.

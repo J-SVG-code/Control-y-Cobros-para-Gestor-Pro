@@ -1,26 +1,163 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function estaAutenticado() {
+      return request.auth != null;
+    }
+
     function esAdmin() {
-      return request.auth != null
-        && request.auth.token.email == "joelvysalazar@gmail.com";
+      return estaAutenticado()
+        && (
+          request.auth.uid == 'RhijOZhr1MSJYgNu73YxjiAZffL2'
+          || request.auth.uid == 'rhijOZhr1MSJYgNu73YxjiAZffL2'
+          || request.auth.token.email == 'joelvysalazar@gmail.com'
+        );
     }
 
-    // Negocios registrados desde Gestor Pro y administrados por Control de Cobros
+    function esDuenoDeTienda(storeId) {
+      return estaAutenticado()
+        && get(/databases/$(database)/documents/stores/$(storeId)).data.ownerUid == request.auth.uid;
+    }
+
+    function esMiembroDeTienda(storeId) {
+      return estaAutenticado()
+        && (
+          esDuenoDeTienda(storeId)
+          || (
+            get(/databases/$(database)/documents/stores/$(storeId)).data.memberUids is list
+            && request.auth.uid in get(/databases/$(database)/documents/stores/$(storeId)).data.memberUids
+          )
+        );
+    }
+
+    // 1. Perfil y sesión de usuario
+    match /users/{uid} {
+      allow read: if esAdmin() || (estaAutenticado() && request.auth.uid == uid);
+      allow create, update: if esAdmin() || (
+        estaAutenticado()
+        && request.auth.uid == uid
+        && !request.resource.data.keys().hasAny([
+          'suspended',
+          'bloqueadoManual',
+          'lockDateMs',
+          'paidUntil'
+        ])
+      );
+      allow delete: if esAdmin();
+    }
+
+    // 2. Negocios registrados en Gestor Pro
     match /stores/{storeId} {
-      allow read, write: if request.auth != null || esAdmin();
+      allow read: if esAdmin() || (
+        estaAutenticado() && (
+          esMiembroDeTienda(storeId)
+          || resource.data.ownerUid == request.auth.uid
+        )
+      );
+
+      allow create: if esAdmin() || (
+        estaAutenticado()
+        && request.resource.data.ownerUid == request.auth.uid
+        && !request.resource.data.keys().hasAny([
+          'suspended',
+          'bloqueadoManual',
+          'inhabilitada',
+          'lockDateMs'
+        ])
+      );
+
+      allow update: if esAdmin() || (
+        estaAutenticado()
+        && esMiembroDeTienda(storeId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'ownerUid',
+          'suspended',
+          'bloqueadoManual',
+          'inhabilitada',
+          'activa',
+          'lockDateMs',
+          'paidUntil',
+          'planId',
+          'extraEmployees'
+        ])
+      );
+
+      allow delete: if esAdmin();
+
+      // Solicitudes de ingreso al equipo por código QR
+      match /join_requests/{reqUid} {
+        allow read: if esAdmin() || (
+          estaAutenticado() && (
+            request.auth.uid == reqUid
+            || esDuenoDeTienda(storeId)
+          )
+        );
+
+        allow create: if esAdmin() || (
+          estaAutenticado()
+          && request.auth.uid == reqUid
+          && request.resource.data.uid == reqUid
+          && request.resource.data.status == 'pending'
+        );
+
+        allow update: if esAdmin() || (
+          estaAutenticado() && (
+            esDuenoDeTienda(storeId)
+            || (request.auth.uid == reqUid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+          )
+        );
+
+        allow delete: if esAdmin() || (
+          estaAutenticado() && (
+            request.auth.uid == reqUid
+            || esDuenoDeTienda(storeId)
+          )
+        );
+      }
     }
 
-    // Horarios / bloqueos de suscripción
+    // Colección alternativa de compatibilidad si existen documentos en negocios
+    match /negocios/{docId} {
+      allow read, write: if esAdmin();
+    }
+
+    // 3. Fechas de bloqueo y suspensión por negocio
     match /lock_schedules/{storeId} {
-      allow read: if true;
-      allow write: if esAdmin() || request.auth != null;
+      allow read: if esAdmin() || (estaAutenticado() && esMiembroDeTienda(storeId));
+      allow create, update, delete: if esAdmin();
     }
 
-    // Solicitudes de Pago Móvil
+    // 4. Sincronización de hora del servidor
+    match /system_clock/{docId} {
+      allow read: if estaAutenticado();
+      allow create, update: if estaAutenticado();
+      allow delete: if esAdmin();
+    }
+
+    // 5. Solicitudes de suscripción / comprobantes de Pago Móvil
     match /subscription_requests/{reqId} {
-      allow read, create: if true;
+      allow read: if esAdmin() || (estaAutenticado() && resource.data.uid == request.auth.uid);
+      allow create: if esAdmin() || (
+        estaAutenticado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+      );
+      allow update, delete: if esAdmin();
+    }
+
+    // 6. Solicitudes de soporte técnico
+    match /support_requests/{reqId} {
+      allow read: if esAdmin() || (estaAutenticado() && resource.data.uid == request.auth.uid);
+      allow create: if esAdmin() || (estaAutenticado() && request.resource.data.uid == request.auth.uid);
+      allow update, delete: if esAdmin();
+    }
+
+    // 7. Cola de correos
+    match /mail/{mailId} {
+      allow read: if esAdmin();
+      allow create: if estaAutenticado();
       allow update, delete: if esAdmin();
     }
   }
