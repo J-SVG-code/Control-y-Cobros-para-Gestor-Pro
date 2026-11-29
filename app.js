@@ -12,12 +12,13 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  writeBatch,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // =========================================================================
-// 1. CONFIGURACIÓN DE TU PROYECTO DE FIREBASE
+// 1. CONFIGURACIÓN DE FIREBASE (GESTOR PRO)
 // =========================================================================
 const firebaseConfig = {
   apiKey: "AIzaSyAtFPX1nB7dLgbQWAHBnqv3N2-hL5eWHgo",
@@ -42,7 +43,12 @@ function isExemptStore(store) {
 
 function isStoreBlocked(store) {
   if (isExemptStore(store)) return false;
-  return store?.inhabilitada === true || store?.suspended === true || store?.status === "suspended";
+  return (
+    store?.inhabilitada === true ||
+    store?.suspended === true ||
+    store?.activa === false ||
+    store?.status === "suspended"
+  );
 }
 
 // Colecciones en Firestore
@@ -55,9 +61,12 @@ let refsCache = [];
 let unsubStores = null;
 let unsubRefs = null;
 let initialCheckDone = false;
+let autoCheckRunning = false;
+let toastTimer = null;
 
 // Elementos del DOM
 const dbStatus = document.getElementById("dbStatus");
+const globalToast = document.getElementById("globalToast");
 const loginSection = document.getElementById("loginSection");
 const panelSection = document.getElementById("panelSection");
 const btnLogout = document.getElementById("btnLogout");
@@ -70,6 +79,17 @@ const searchInput = document.getElementById("searchInput");
 const todayISO = toISODate(new Date());
 document.getElementById("regDate").value = todayISO;
 document.getElementById("payDate").value = todayISO;
+
+function showToast(message, type = "ok") {
+  if (!globalToast) return;
+  globalToast.textContent = message;
+  globalToast.className = `global-toast ${type}`;
+  globalToast.style.display = "block";
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    globalToast.style.display = "none";
+  }, 5500);
+}
 
 // =========================================================================
 // AUTENTICACIÓN DE ADMINISTRADOR
@@ -233,12 +253,14 @@ document.getElementById("registerStoreForm").addEventListener("submit", async (e
       updatedAt: serverTimestamp()
     });
 
-    feedback.textContent = exempt
+    const msg = exempt
       ? `Negocio "${storeId}" registrado como EXENTO de bloqueo automático.`
-      : `Negocio "${storeId}" registrado con 1er mes gratis. Próximo cobro: ${nextDueISO} (día ${billingDay} de cada mes).`;
+      : `Negocio "${storeId}" registrado con 1er mes gratis. Próximo cobro: ${nextDueISO} (día ${billingDay}).`;
+    feedback.textContent = msg;
     feedback.classList.add("ok");
+    showToast(msg, "ok");
     e.target.reset();
-    document.getElementById("regDate").value = todayISO;
+    document.getElementById("regDate").value = toISODate(new Date());
   } catch (err) {
     console.error(err);
     feedback.textContent = `Error al registrar: ${err.message}`;
@@ -289,7 +311,9 @@ document.getElementById("applyPaymentForm").addEventListener("submit", async (e)
     const nextDueDate = addMonthsKeepingBillingDay(baseForNext, billingDay, months);
     const nextDueISO = isExemptStore(storeData) ? "Nunca" : toISODate(nextDueDate);
 
-    await setDoc(refDocRef, {
+    // Escritura atómica en ambas colecciones
+    const batch = writeBatch(db);
+    batch.set(refDocRef, {
       reference,
       storeId,
       ownerEmail: storeData.ownerEmail || "",
@@ -300,7 +324,7 @@ document.getElementById("applyPaymentForm").addEventListener("submit", async (e)
       createdAt: serverTimestamp()
     });
 
-    await updateDoc(storeRef, {
+    batch.update(storeRef, {
       fechaIngreso: fechaIngresoFinal,
       diaCobro: billingDay,
       status: "active",
@@ -317,12 +341,16 @@ document.getElementById("applyPaymentForm").addEventListener("submit", async (e)
       updatedAt: serverTimestamp()
     });
 
+    await batch.commit();
+
     const planLabel = months === 3 ? "3 meses" : "1 mes";
-    feedback.textContent = `Pago validado (${planLabel}, Ref: ${reference}). "${storeId}" ACTIVO (Vencimiento: ${nextDueISO}).`;
+    const msg = `Pago validado (${planLabel}, Ref: ${reference}). "${storeId}" ACTIVO hasta ${nextDueISO}.`;
+    feedback.textContent = msg;
     feedback.classList.add("ok");
+    showToast(msg, "ok");
     e.target.reset();
     document.getElementById("payMonths").value = "1";
-    document.getElementById("payDate").value = todayISO;
+    document.getElementById("payDate").value = toISODate(new Date());
   } catch (err) {
     console.error(err);
     feedback.textContent = `Error al aplicar pago: ${err.message}`;
@@ -334,40 +362,63 @@ document.getElementById("applyPaymentForm").addEventListener("submit", async (e)
 // BLOQUEO AUTOMÁTICO EN FIREBASE CUANDO LLEGA SU DÍA SIN PAGO
 // =========================================================================
 async function runAutomaticExpirationCheck() {
-  const todayStr = toISODate(new Date());
-  const todayObj = parseISODate(todayStr);
-  let blockedCount = 0;
+  if (autoCheckRunning) return 0;
+  autoCheckRunning = true;
 
-  for (const store of storesCache) {
-    if (isExemptStore(store)) continue;
-    if (store?.proximoVencimiento === "Nunca") continue;
-    const dueObj = getStoreDueDate(store);
-    if (!dueObj) continue;
+  try {
+    const todayStr = toISODate(new Date());
+    const todayObj = parseISODate(todayStr);
+    const batch = writeBatch(db);
+    let blockedCount = 0;
 
-    const isDueTodayOrPast = todayObj >= dueObj;
-    const alreadyBlocked = isStoreBlocked(store);
+    for (const store of storesCache) {
+      if (isExemptStore(store)) continue;
+      if (store?.proximoVencimiento === "Nunca") continue;
+      const dueObj = getStoreDueDate(store);
+      if (!dueObj) continue;
 
-    if (isDueTodayOrPast && !alreadyBlocked) {
-      const storeRef = doc(db, STORES_COL, store.id);
-      await updateDoc(storeRef, {
-        status: "suspended",
-        suspended: true,
-        inhabilitada: true,
-        activa: false,
-        suspensionReason: `Vencimiento alcanzado (${toISODate(dueObj)}) sin pago registrado.`,
-        updatedAt: serverTimestamp()
-      });
-      blockedCount++;
+      const isDueTodayOrPast = todayObj >= dueObj;
+      const alreadyBlocked = isStoreBlocked(store);
+
+      if (isDueTodayOrPast && !alreadyBlocked) {
+        const storeRef = doc(db, STORES_COL, store.id);
+        batch.update(storeRef, {
+          status: "suspended",
+          suspended: true,
+          inhabilitada: true,
+          activa: false,
+          suspensionReason: `Vencimiento alcanzado (${toISODate(dueObj)}) sin pago registrado.`,
+          updatedAt: serverTimestamp()
+        });
+        blockedCount++;
+      }
     }
+
+    if (blockedCount > 0) {
+      await batch.commit();
+    }
+    return blockedCount;
+  } finally {
+    autoCheckRunning = false;
   }
-  return blockedCount;
 }
 
 btnRunAutoCheck.addEventListener("click", async () => {
-  const count = await runAutomaticExpirationCheck();
-  alert(count > 0
-    ? `Revisión completada: se bloquearon ${count} negocio(s) vencido(s) en Firebase.`
-    : "Revisión completada: no hay negocios vencidos pendientes por bloquear.");
+  btnRunAutoCheck.disabled = true;
+  try {
+    const count = await runAutomaticExpirationCheck();
+    showToast(
+      count > 0
+        ? `Revisión completada: se bloquearon ${count} negocio(s) vencido(s).`
+        : "Revisión completada: no hay negocios vencidos pendientes por bloquear.",
+      count > 0 ? "warn" : "ok"
+    );
+  } catch (err) {
+    console.error(err);
+    showToast(`Error al revisar vencimientos: ${err.message}`, "err");
+  } finally {
+    btnRunAutoCheck.disabled = false;
+  }
 });
 
 window.toggleStoreBlock = async function (storeId, shouldBlock) {
@@ -376,7 +427,7 @@ window.toggleStoreBlock = async function (storeId, shouldBlock) {
   const targetDocId = store?.id || docId;
 
   if (shouldBlock && store && isExemptStore(store)) {
-    alert("Este correo está configurado como exento y no puede bloquearse.");
+    showToast("Este correo está configurado como exento y no puede bloquearse.", "warn");
     return;
   }
 
@@ -391,6 +442,7 @@ window.toggleStoreBlock = async function (storeId, shouldBlock) {
         suspensionReason: "Bloqueado manualmente desde el panel.",
         updatedAt: serverTimestamp()
       });
+      showToast(`Negocio "${targetDocId}" bloqueado en Firebase.`, "warn");
     } else {
       const billingDay = getStoreBillingDay(store) || new Date().getDate();
       const nextDueDate = addMonthsKeepingBillingDay(new Date(), billingDay, 1);
@@ -405,11 +457,11 @@ window.toggleStoreBlock = async function (storeId, shouldBlock) {
         paidUntil: nextDueDate.getTime(),
         updatedAt: serverTimestamp()
       });
+      showToast(`Negocio "${targetDocId}" reactivado (Vencimiento: ${nextDueISO}).`, "ok");
     }
   } catch (err) {
     console.error(err);
-    const currentUid = auth.currentUser ? auth.currentUser.uid : "sin-usuario";
-    alert(`Error (${currentUid} -> ${targetDocId}): ${err.message}`);
+    showToast(`Error al actualizar "${targetDocId}": ${err.message}`, "err");
   }
 };
 
@@ -425,7 +477,10 @@ function startRealtimeListeners() {
 
     if (!initialCheckDone) {
       initialCheckDone = true;
-      await runAutomaticExpirationCheck();
+      const blockedNow = await runAutomaticExpirationCheck();
+      if (blockedNow > 0) {
+        showToast(`Se bloquearon automáticamente ${blockedNow} negocio(s) vencido(s).`, "warn");
+      }
     }
 
     renderStatsAndTables();
@@ -436,7 +491,9 @@ function startRealtimeListeners() {
   });
 
   unsubRefs = onSnapshot(collection(db, PAYMENTS_COL), (snap) => {
-    refsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    refsCache = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.fechaPago || "").localeCompare(a.fechaPago || ""));
     document.getElementById("statRefs").textContent = refsCache.length;
     renderRefsTable();
   });
@@ -500,7 +557,7 @@ function renderStatsAndTables() {
         <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
         <td class="actions-cell">
           ${exempt
-            ? `<span class="hint">Protegido</span>`
+            ? `<span class="hint" style="margin:0;">Protegido</span>`
             : (blocked
               ? `<button class="btn btn-success btn-sm" onclick="toggleStoreBlock('${escapeJs(docId)}', false)">Reactivar</button>`
               : `<button class="btn btn-danger btn-sm" onclick="toggleStoreBlock('${escapeJs(docId)}', true)">Bloquear</button>`
@@ -540,8 +597,9 @@ function escapeHtml(str) {
 }
 
 function escapeJs(str) {
-  return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  return String(str).replace(/\/g, "\\").replace(/'/g, "\'");
 }
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw-cobros.js").catch(() => {});

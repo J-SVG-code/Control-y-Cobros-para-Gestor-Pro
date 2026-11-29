@@ -2,7 +2,7 @@
   "name": "Gestor Pro — Control de Cobros",
   "short_name": "Control Cobros",
   "description": "Panel de control de cobros, suscripciones y vencimientos para Gestor Pro.",
-  "start_url": "./admin-cobros.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",

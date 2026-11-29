@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gestor Pro — Control de Cobros</title>
-  <link rel="stylesheet" href="styles.css" />
-    <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icono-192.png" />
   <link rel="apple-touch-icon" href="./icono-192.png" />
   <meta name="theme-color" content="#0b1220" />
@@ -18,24 +18,27 @@
     </div>
     <div class="header-actions">
       <span id="dbStatus" class="badge badge-warn">Inicia sesión</span>
+      <button id="btnRunAutoCheck" class="btn btn-secondary btn-sm" style="display:none;">Revisar vencimientos</button>
       <button id="btnLogout" class="btn btn-secondary btn-sm" style="display:none;">Cerrar sesión</button>
-      <button id="btnRunAutoCheck" class="btn btn-secondary" style="display:none;">Revisar vencimientos ahora</button>
     </div>
   </header>
 
+  <!-- Notificación global no intrusiva -->
+  <div id="globalToast" class="global-toast" role="status" aria-live="polite" style="display:none;"></div>
+
   <!-- Login de Administrador -->
   <section id="loginSection" class="container">
-    <div class="card" style="max-width: 440px; margin: 20px auto;">
+    <div class="card login-card">
       <h2>Acceso de Administrador</h2>
       <p class="hint">Inicia sesión con tu correo y contraseña de Firebase Auth para gestionar negocios y pagos.</p>
       <form id="loginForm" class="form-grid">
         <label class="full-span">
           Correo de administrador *
-          <input type="email" id="loginEmail" placeholder="tu-correo@ejemplo.com" required />
+          <input type="email" id="loginEmail" placeholder="tu-correo@ejemplo.com" autocomplete="username" required />
         </label>
         <label class="full-span">
           Contraseña *
-          <input type="password" id="loginPassword" placeholder="Tu contraseña" required />
+          <input type="password" id="loginPassword" placeholder="Tu contraseña" autocomplete="current-password" required />
         </label>
         <button type="submit" class="btn btn-primary full-span">Entrar al panel</button>
       </form>
@@ -107,7 +110,7 @@
           </label>
           <label>
             Plan a aplicar *
-            <select id="payMonths" required style="background:#0b1220;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:10px 12px;font-size:0.92rem;">
+            <select id="payMonths" required>
               <option value="1" selected>1 mes</option>
               <option value="3">3 meses</option>
             </select>
@@ -174,6 +177,6 @@
     </section>
   </main>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
