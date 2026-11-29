@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icono-192.png" />
   <link rel="apple-touch-icon" href="./icono-192.png" />
-  <meta name="theme_color" content="#1e3a8a" />
+  <meta name="theme-color" content="#1e3a8a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -30,201 +30,242 @@
     </div>
   </div>
 
-  <!-- Encabezado -->
-  <header class="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-900 text-white px-4 py-3.5 shadow-lg sticky top-0 z-30">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <img src="./icono-192.png" alt="Control de Cobros" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shrink-0" />
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-sm font-black truncate">Control de Cobros</h1>
-            <span id="sync-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">LOCAL</span>
-          </div>
-          <p class="text-[10px] text-blue-200 truncate">Activa planes ($6/$10/$23) y extras (+$2 c/u) al instante</p>
+  <!-- ==================== PANTALLA DE ACCESO EXCLUSIVO ==================== -->
+  <section id="pantalla-login" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="text-center space-y-1.5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-950 text-white flex items-center justify-center text-2xl shadow">
+          🔐
         </div>
+        <h1 class="text-base font-black text-slate-900">Control de Cobros — GestorPro</h1>
+        <p class="text-[11px] text-slate-500">Acceso restringido al administrador autorizado</p>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" onclick="sincronizarTodoNube()" class="bg-blue-800 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-blue-600 transition">
-          🔄 Sync
-        </button>
-        <button type="button" onclick="exportarRespaldoJson()" class="bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
-          💾 JSON
-        </button>
-      </div>
-    </div>
-  </header>
 
-  <main class="max-w-3xl w-full mx-auto p-4 space-y-4 flex-1 pb-12">
-
-    <!-- Resumen rápido -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-        <p class="text-[10px] font-bold text-slate-500">Clientes</p>
-        <p id="kpi-total" class="text-lg font-black text-slate-900 mt-0.5">0</p>
-      </div>
-      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-        <p class="text-[10px] font-bold text-slate-500">Activos / Prueba</p>
-        <p id="kpi-activos" class="text-lg font-black text-emerald-700 mt-0.5">0</p>
-      </div>
-      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-        <p class="text-[10px] font-bold text-slate-500">Vencidos / Bloq.</p>
-        <p id="kpi-vencidos" class="text-lg font-black text-red-600 mt-0.5">0</p>
-      </div>
-      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-        <p class="text-[10px] font-bold text-slate-500">Total Mensual USD</p>
-        <p id="kpi-mensual-usd" class="text-lg font-black text-blue-900 mt-0.5">$0.00</p>
-      </div>
-    </section>
-
-    <!-- Tasa BCV -->
-    <section class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-      <div>
-        <p class="text-xs font-black text-slate-900">💱 Tasa BCV de hoy</p>
-        <p class="text-[11px] text-slate-500">Sirve para ver cuánto te toca cobrar en Bs. o detectar plan/extras por el monto pagado.</p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="text-xs font-bold text-slate-600">1 USD =</span>
-        <input type="number" step="0.01" id="tasa-bcv" oninput="guardarTasaBcv()" class="w-28 p-2 text-xs font-extrabold border-2 border-slate-300 rounded-xl bg-slate-50" placeholder="0.00" />
-        <span class="text-xs font-bold text-slate-600">Bs.</span>
-      </div>
-    </section>
-
-    <!-- Pestañas -->
-    <nav class="flex gap-2 overflow-x-auto pb-1">
-      <button type="button" id="tab-cobrar" onclick="cambiarPestana('cobrar')" class="tab-btn-active px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
-        ⚡ Activar Plan y Extras
-      </button>
-      <button type="button" id="tab-pagos" onclick="cambiarPestana('pagos')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
-        📲 Pagos Pendientes (<span id="badge-pendientes">0</span>)
-      </button>
-    </nav>
-
-    <!-- ==================== ACTIVACIÓN RÁPIDA SEGÚN LO QUE PAGUEN ==================== -->
-    <section id="sec-cobrar" class="space-y-4">
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <form id="form-login-admin" class="space-y-3">
         <div>
-          <h2 class="text-sm font-black text-slate-900">⚡ Activar según lo que te pagaron</h2>
-          <p class="text-[11px] text-slate-500">Elige el negocio, toca el plan ($6, $10 o $23) y suma empleados extra (+$2 c/u) o escribe el monto que te pagaron para calcularlo solo.</p>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Correo del Administrador</label>
+          <input type="email" id="login-email" value="joelvysalazar@gmail.com" required autocomplete="email"
+                 class="w-full p-2.5 text-xs font-semibold border-2 border-slate-300 rounded-xl focus:border-blue-900 outline-none"
+                 placeholder="joelvysalazar@gmail.com" />
         </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Contraseña de Firebase</label>
+          <input type="password" id="login-password" required autocomplete="current-password"
+                 class="w-full p-2.5 text-xs font-semibold border-2 border-slate-300 rounded-xl focus:border-blue-900 outline-none"
+                 placeholder="••••••••" />
+        </div>
+        <p id="login-error" class="text-[11px] font-bold text-red-600 hidden"></p>
+        <button type="submit" id="btn-login-submit"
+                class="w-full bg-blue-950 hover:bg-blue-900 text-white font-black py-3 rounded-xl text-xs shadow transition">
+          Ingresar al Panel
+        </button>
+      </form>
+      <p class="text-[10px] text-center text-slate-400">Solo autorizado para joelvysalazar@gmail.com</p>
+    </div>
+  </section>
 
-        <form id="form-rapido" class="space-y-3.5">
-          <!-- Negocio -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">ID del Negocio (storeId) *</label>
-              <input type="text" id="rap-store-id" list="lista-ids-negocios" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl font-mono uppercase" placeholder="Ej. BIZ-1234-ABCD" />
-              <datalist id="lista-ids-negocios"></datalist>
+  <!-- ==================== PANEL PRINCIPAL (OCULTO HASTA INICIAR SESIÓN) ==================== -->
+  <div id="app-principal" class="hidden flex-1 flex flex-col">
+
+    <!-- Encabezado -->
+    <header class="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-900 text-white px-4 py-3.5 shadow-lg sticky top-0 z-30">
+      <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="./icono-192.png" alt="Control de Cobros" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm font-black truncate">Control de Cobros</h1>
+              <span id="sync-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">LOCAL</span>
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Nombre del Negocio *</label>
-              <input type="text" id="rap-nombre" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl" placeholder="Ej. Minimarket El Sol" />
-            </div>
+            <p id="admin-correo-activo" class="text-[10px] text-blue-200 truncate">joelvysalazar@gmail.com</p>
           </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="sincronizarTodoNube()" class="bg-blue-800 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-blue-600 transition">
+            🔄 Sync
+          </button>
+          <button type="button" onclick="exportarRespaldoJson()" class="bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+            💾 JSON
+          </button>
+          <button type="button" onclick="cerrarSesionAdmin()" class="bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
 
-          <!-- Selector visual de Plan con 1 toque -->
+    <main class="max-w-3xl w-full mx-auto p-4 space-y-4 flex-1 pb-12">
+
+      <!-- Resumen rápido -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-[10px] font-bold text-slate-500">Clientes</p>
+          <p id="kpi-total" class="text-lg font-black text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-[10px] font-bold text-slate-500">Activos / Prueba</p>
+          <p id="kpi-activos" class="text-lg font-black text-emerald-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-[10px] font-bold text-slate-500">Vencidos / Bloq.</p>
+          <p id="kpi-vencidos" class="text-lg font-black text-red-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-[10px] font-bold text-slate-500">Total Mensual USD</p>
+          <p id="kpi-mensual-usd" class="text-lg font-black text-blue-900 mt-0.5">$0.00</p>
+        </div>
+      </section>
+
+      <!-- Tasa BCV -->
+      <section class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <p class="text-xs font-black text-slate-900">💱 Tasa BCV de hoy</p>
+          <p class="text-[11px] text-slate-500">Sirve para ver cuánto te toca cobrar en Bs. o detectar plan/extras por el monto pagado.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs font-bold text-slate-600">1 USD =</span>
+          <input type="number" step="0.01" id="tasa-bcv" oninput="guardarTasaBcv()" class="w-28 p-2 text-xs font-extrabold border-2 border-slate-300 rounded-xl bg-slate-50" placeholder="0.00" />
+          <span class="text-xs font-bold text-slate-600">Bs.</span>
+        </div>
+      </section>
+
+      <!-- Pestañas -->
+      <nav class="flex gap-2 overflow-x-auto pb-1">
+        <button type="button" id="tab-cobrar" onclick="cambiarPestana('cobrar')" class="tab-btn-active px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+          ⚡ Activar Plan y Extras
+        </button>
+        <button type="button" id="tab-pagos" onclick="cambiarPestana('pagos')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+          📲 Pagos Pendientes (<span id="badge-pendientes">0</span>)
+        </button>
+      </nav>
+
+      <!-- ==================== ACTIVACIÓN RÁPIDA SEGÚN LO QUE PAGUEN ==================== -->
+      <section id="sec-cobrar" class="space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div>
-            <label class="block text-[11px] font-bold text-slate-700 mb-1.5">1. Plan pagado</label>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" id="btn-plan-plan1" onclick="seleccionarPlanRapido('plan1')" class="p-2.5 rounded-xl border-2 border-blue-900 bg-blue-50 text-left transition">
-                <p class="text-xs font-black text-blue-950">Plan 1 • $6</p>
-                <p class="text-[10px] text-slate-600">Solo Dueño</p>
-              </button>
-              <button type="button" id="btn-plan-plan2" onclick="seleccionarPlanRapido('plan2')" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition">
-                <p class="text-xs font-black text-slate-900">Plan 2 • $10</p>
-                <p class="text-[10px] text-slate-600">Hasta 2 emp.</p>
-              </button>
-              <button type="button" id="btn-plan-plan3" onclick="seleccionarPlanRapido('plan3')" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition">
-                <p class="text-xs font-black text-slate-900">Plan 3 • $23</p>
-                <p class="text-[10px] text-slate-600">Socios + Enc. + 5 emp.</p>
-              </button>
-            </div>
+            <h2 class="text-sm font-black text-slate-900">⚡ Activar según lo que te pagaron</h2>
+            <p class="text-[11px] text-slate-500">Elige el negocio, toca el plan ($6, $10 o $23) y suma empleados extra (+$2 c/u) o escribe el monto que te pagaron para calcularlo solo.</p>
           </div>
 
-          <!-- Empleados extra (+$2 c/u) + Autodetectar por monto pagado -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">2. Empleados extra autorizados (+$2 c/u)</label>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="ajustarExtrasRapido(-1)" class="w-10 h-10 rounded-xl bg-white border border-slate-300 font-black text-base text-slate-800 hover:bg-slate-100">−</button>
-                <input type="number" id="rap-extras" min="0" max="100" value="0" oninput="actualizarResumenRapido()" class="w-20 text-center p-2 text-sm font-black border-2 border-slate-300 rounded-xl bg-white" />
-                <button type="button" onclick="ajustarExtrasRapido(1)" class="w-10 h-10 rounded-xl bg-blue-900 text-white font-black text-base hover:bg-blue-800">+</button>
-                <span id="rap-total-emp-texto" class="text-[11px] font-bold text-slate-600 ml-1">Total: 0 emp.</span>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">¿Cuánto te pagó? (Autocalcula plan y extras)</label>
-              <div class="flex items-center gap-1.5">
-                <input type="number" step="0.01" id="rap-monto-pagado" oninput="calcularDesdeMontoPagado()" class="w-28 p-2.5 text-xs font-extrabold border border-slate-300 rounded-xl bg-white" placeholder="Ej. 14 o Bs." />
-                <select id="rap-moneda-pago" onchange="calcularDesdeMontoPagado()" class="p-2.5 text-xs font-bold border border-slate-300 rounded-xl bg-white">
-                  <option value="USD">USD ($)</option>
-                  <option value="BS">Bolívares (Bs.)</option>
-                </select>
-              </div>
-              <p id="rap-autodetect-msg" class="text-[10px] text-blue-900 font-bold mt-1"></p>
-            </div>
-          </div>
-
-          <!-- Días de vigencia -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">3. Días de activación / renovación</label>
-              <div class="flex gap-1.5">
-                <button type="button" onclick="setDiasRapido(30)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+30 días</button>
-                <button type="button" onclick="setDiasRapido(15)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+15 días</button>
-                <input type="number" id="rap-dias" min="1" max="365" value="30" oninput="actualizarResumenRapido()" class="w-20 p-2 text-xs font-black border border-slate-300 rounded-xl text-center" />
-              </div>
-            </div>
-
-            <div class="bg-blue-950 text-white p-3 rounded-2xl flex items-center justify-between">
+          <form id="form-rapido" class="space-y-3.5">
+            <!-- Negocio -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <p class="text-[10px] text-blue-200 font-bold">TOTAL MENSUAL</p>
-                <p id="rap-resumen-usd" class="text-base font-black">$6.00 / mes</p>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">ID del Negocio (storeId) *</label>
+                <input type="text" id="rap-store-id" list="lista-ids-negocios" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl font-mono uppercase" placeholder="Ej. BIZ-1234-ABCD" />
+                <datalist id="lista-ids-negocios"></datalist>
               </div>
-              <p id="rap-resumen-bs" class="text-xs font-extrabold text-amber-300 text-right"></p>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Nombre del Negocio *</label>
+                <input type="text" id="rap-nombre" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl" placeholder="Ej. Minimarket El Sol" />
+              </div>
             </div>
+
+            <!-- Selector visual de Plan con 1 toque -->
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">1. Plan pagado</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" id="btn-plan-plan1" onclick="seleccionarPlanRapido('plan1')" class="p-2.5 rounded-xl border-2 border-blue-900 bg-blue-50 text-left transition">
+                  <p class="text-xs font-black text-blue-950">Plan 1 • $6</p>
+                  <p class="text-[10px] text-slate-600">Solo Dueño</p>
+                </button>
+                <button type="button" id="btn-plan-plan2" onclick="seleccionarPlanRapido('plan2')" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition">
+                  <p class="text-xs font-black text-slate-900">Plan 2 • $10</p>
+                  <p class="text-[10px] text-slate-600">Hasta 2 emp.</p>
+                </button>
+                <button type="button" id="btn-plan-plan3" onclick="seleccionarPlanRapido('plan3')" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition">
+                  <p class="text-xs font-black text-slate-900">Plan 3 • $23</p>
+                  <p class="text-[10px] text-slate-600">Socios + Enc. + 5 emp.</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Empleados extra (+$2 c/u) + Autodetectar por monto pagado -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">2. Empleados extra autorizados (+$2 c/u)</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="ajustarExtrasRapido(-1)" class="w-10 h-10 rounded-xl bg-white border border-slate-300 font-black text-base text-slate-800 hover:bg-slate-100">−</button>
+                  <input type="number" id="rap-extras" min="0" max="100" value="0" oninput="actualizarResumenRapido()" class="w-20 text-center p-2 text-sm font-black border-2 border-slate-300 rounded-xl bg-white" />
+                  <button type="button" onclick="ajustarExtrasRapido(1)" class="w-10 h-10 rounded-xl bg-blue-900 text-white font-black text-base hover:bg-blue-800">+</button>
+                  <span id="rap-total-emp-texto" class="text-[11px] font-bold text-slate-600 ml-1">Total: 0 emp.</span>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">¿Cuánto te pagó? (Autocalcula plan y extras)</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" step="0.01" id="rap-monto-pagado" oninput="calcularDesdeMontoPagado()" class="w-28 p-2.5 text-xs font-extrabold border border-slate-300 rounded-xl bg-white" placeholder="Ej. 14 o Bs." />
+                  <select id="rap-moneda-pago" onchange="calcularDesdeMontoPagado()" class="p-2.5 text-xs font-bold border border-slate-300 rounded-xl bg-white">
+                    <option value="USD">USD ($)</option>
+                    <option value="BS">Bolívares (Bs.)</option>
+                  </select>
+                </div>
+                <p id="rap-autodetect-msg" class="text-[10px] text-blue-900 font-bold mt-1"></p>
+              </div>
+            </div>
+
+            <!-- Días de vigencia -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">3. Días de activación / renovación</label>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="setDiasRapido(30)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+30 días</button>
+                  <button type="button" onclick="setDiasRapido(15)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+15 días</button>
+                  <input type="number" id="rap-dias" min="1" max="365" value="30" oninput="actualizarResumenRapido()" class="w-20 p-2 text-xs font-black border border-slate-300 rounded-xl text-center" />
+                </div>
+              </div>
+
+              <div class="bg-blue-950 text-white p-3 rounded-2xl flex items-center justify-between">
+                <div>
+                  <p class="text-[10px] text-blue-200 font-bold">TOTAL MENSUAL</p>
+                  <p id="rap-resumen-usd" class="text-base font-black">$6.00 / mes</p>
+                </div>
+                <p id="rap-resumen-bs" class="text-xs font-extrabold text-amber-300 text-right"></p>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-2xl text-sm shadow transition">
+              ✅ Activar Plan y Autorizar Empleados Ahora
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de negocios con acciones de 1 toque -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="buscar-negocio" oninput="renderNegocios()" class="flex-1 p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar negocio por nombre o ID..." />
+            <select id="filtro-negocio" onchange="renderNegocios()" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-bold">
+              <option value="todos">Todos</option>
+              <option value="activos">Activos / Prueba</option>
+              <option value="vencidos">Vencidos / Bloqueados</option>
+            </select>
           </div>
 
-          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-2xl text-sm shadow transition">
-            ✅ Activar Plan y Autorizar Empleados Ahora
-          </button>
-        </form>
-      </div>
-
-      <!-- Lista de negocios con acciones de 1 toque -->
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="buscar-negocio" oninput="renderNegocios()" class="flex-1 p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar negocio por nombre o ID..." />
-          <select id="filtro-negocio" onchange="renderNegocios()" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-bold">
-            <option value="todos">Todos</option>
-            <option value="activos">Activos / Prueba</option>
-            <option value="vencidos">Vencidos / Bloqueados</option>
-          </select>
+          <div id="lista-negocios" class="space-y-2.5"></div>
         </div>
+      </section>
 
-        <div id="lista-negocios" class="space-y-2.5"></div>
-      </div>
-    </section>
-
-    <!-- ==================== PAGOS PENDIENTES ==================== -->
-    <section id="sec-pagos" class="space-y-3 hidden">
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-black text-slate-900">📲 Solicitudes de Pago Móvil</h2>
-          <button type="button" onclick="cargarSolicitudesPagoNube()" class="text-xs font-bold bg-blue-50 text-blue-900 px-3 py-1.5 rounded-xl border border-blue-200">
-            🔄 Actualizar
-          </button>
+      <!-- ==================== PAGOS PENDIENTES ==================== -->
+      <section id="sec-pagos" class="space-y-3 hidden">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">📲 Solicitudes de Pago Móvil</h2>
+            <button type="button" onclick="cargarSolicitudesPagoNube()" class="text-xs font-bold bg-blue-50 text-blue-900 px-3 py-1.5 rounded-xl border border-blue-200">
+              🔄 Actualizar
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Al aprobar, activa el plan solicitado, autoriza los empleados extra pagados y suma +30 días.</p>
+          <div id="lista-pagos" class="space-y-2.5"></div>
         </div>
-        <p class="text-[11px] text-slate-500">Al aprobar, activa el plan solicitado, autoriza los empleados extra pagados y suma +30 días.</p>
-        <div id="lista-pagos" class="space-y-2.5"></div>
-      </div>
-    </section>
+      </section>
 
-  </main>
+    </main>
 
-  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500">
-    Control de Cobros — GestorPro • <b>Joelbi José Salazar Vargas</b>
-  </footer>
+    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500">
+      Control de Cobros — GestorPro • <b>Joelbi José Salazar Vargas</b>
+    </footer>
+  </div>
 
   <!-- ==================== FIREBASE ==================== -->
   <script type="module">
@@ -239,9 +280,12 @@
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
     import {
       getAuth,
-      signInAnonymously,
+      signInWithEmailAndPassword,
+      signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+
+    const ADMIN_EMAIL = "joelvysalazar@gmail.com";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAtFPX1nB7dLgbQWAHBnqv3N2-hL5eWHgo",
@@ -256,34 +300,145 @@
     const db = getFirestore(app);
     const auth = getAuth(app);
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user && navigator.onLine) {
-        try { await signInAnonymously(auth); } catch (_) {}
+    const pantallaLogin = document.getElementById("pantalla-login");
+    const appPrincipal = document.getElementById("app-principal");
+    const loginError = document.getElementById("login-error");
+
+    function mostrarLogin(msgError = "") {
+      appPrincipal.classList.add("hidden");
+      pantallaLogin.classList.remove("hidden");
+      if (msgError) {
+        loginError.innerText = msgError;
+        loginError.classList.remove("hidden");
+      } else {
+        loginError.classList.add("hidden");
       }
-      if (user && navigator.onLine) {
+    }
+
+    function mostrarApp(email) {
+      pantallaLogin.classList.add("hidden");
+      appPrincipal.classList.remove("hidden");
+      const correoEl = document.getElementById("admin-correo-activo");
+      if (correoEl) correoEl.innerText = email;
+    }
+
+    // Verificar sesión exclusiva del administrador
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        mostrarLogin();
+        return;
+      }
+      const correoUsuario = (user.email || "").trim().toLowerCase();
+      if (correoUsuario !== ADMIN_EMAIL) {
+        await signOut(auth);
+        mostrarLogin("Acceso denegado: solo el correo joelvysalazar@gmail.com está autorizado.");
+        return;
+      }
+
+      mostrarApp(correoUsuario);
+      if (navigator.onLine) {
         window.marcarSync(true);
         await window.cargarDatosNube();
       }
     });
 
-    window.cargarDatosNube = async function() {
-      if (!navigator.onLine) return;
+    // Formulario de inicio de sesión con correo y contraseña de Firebase
+    document.getElementById("form-login-admin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = (document.getElementById("login-email").value || "").trim().toLowerCase();
+      const password = document.getElementById("login-password").value || "";
+      const btn = document.getElementById("btn-login-submit");
+
+      if (email !== ADMIN_EMAIL) {
+        mostrarLogin("Solo se permite ingresar con joelvysalazar@gmail.com");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = "Verificando...";
+      loginError.classList.add("hidden");
+
       try {
-        const snap = await getDocs(collection(db, "stores"));
-        const rem = [];
-        snap.forEach((d) => rem.push({ storeId: d.id, ...d.data() }));
-        if (rem.length > 0 && typeof window.fusionarNegociosNube === "function") {
-          window.fusionarNegociosNube(rem);
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        let mensaje = "No se pudo iniciar sesión. Verifica tu contraseña.";
+        if (err && err.code === "auth/invalid-credential") {
+          mensaje = "Correo o contraseña incorrectos en Firebase.";
+        } else if (err && err.code === "auth/too-many-requests") {
+          mensaje = "Demasiados intentos fallidos. Espera un momento.";
+        } else if (err && err.code === "auth/network-request-failed") {
+          mensaje = "Sin conexión a internet para verificar en Firebase.";
+        }
+        mostrarLogin(mensaje);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Ingresar al Panel";
+      }
+    });
+
+    window.cerrarSesionAdmin = async function() {
+      await signOut(auth);
+      mostrarLogin();
+    };
+
+    // Normaliza cualquier documento de negocio guardado desde Gestor Pro (stores o negocios)
+    function normalizarDocNegocio(docId, data) {
+      const d = data || {};
+      const sid = String(d.storeId || d.id || docId || "").trim().toUpperCase();
+      const nombre = d.nombre || d.storeName || d.negocio || d.name || sid;
+      let planRaw = String(d.planId || d.plan || "plan1").toLowerCase().replace("_", "");
+      if (!["plan1", "plan2", "plan3"].includes(planRaw)) planRaw = "plan1";
+
+      // Detectar fecha de vencimiento/prueba en milisegundos sin importar el formato
+      let vencMs = Number(d.lockDateMs || d.paidUntil || d.trialEndsAt || d.fechaVencimientoMs || 0);
+      if (!vencMs && d.fechaVencimiento) {
+        const parsed = Date.parse(d.fechaVencimiento);
+        if (!Number.isNaN(parsed)) vencMs = parsed;
+      }
+
+      return {
+        ...d,
+        id: sid,
+        storeId: sid,
+        nombre,
+        planId: planRaw,
+        extraEmployees: Math.max(0, parseInt(d.extraEmployees || d.empleadosExtra || 0, 10) || 0),
+        lockDateMs: vencMs,
+        paidUntil: vencMs
+      };
+    }
+
+    window.cargarDatosNube = async function() {
+      if (!navigator.onLine || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return;
+      try {
+        const resultados = [];
+        // Leer colección principal 'stores'
+        const snapStores = await getDocs(collection(db, "stores"));
+        snapStores.forEach((d) => resultados.push(normalizarDocNegocio(d.id, d.data())));
+
+        // También revisar colección alternativa 'negocios' por si existen registros previos allí
+        try {
+          const snapNegocios = await getDocs(collection(db, "negocios"));
+          snapNegocios.forEach((d) => resultados.push(normalizarDocNegocio(d.id, d.data())));
+        } catch (_) {}
+
+        if (typeof window.fusionarNegociosNube === "function") {
+          window.fusionarNegociosNube(resultados);
         }
         await window.cargarSolicitudesPagoNube();
         window.marcarSync(true);
-      } catch (_) {
+      } catch (err) {
+        console.error("Error leyendo Firestore:", err);
         window.marcarSync(false);
+        window.mostrarAviso(
+          "No se pudieron leer las cuentas de Firebase (" + (err.code || err.message) + "). Revisa las reglas de Firestore.",
+          "Error de Sincronización"
+        );
       }
     };
 
     window.cargarSolicitudesPagoNube = async function() {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return;
       try {
         const snap = await getDocs(collection(db, "subscription_requests"));
         const lista = [];
@@ -300,9 +455,8 @@
     };
 
     window.guardarActivacionNube = async function(storeId, storePatch, lockPatch) {
-      if (!navigator.onLine || !storeId) return false;
+      if (!navigator.onLine || !storeId || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return false;
       try {
-        if (!auth.currentUser) await signInAnonymously(auth);
         await setDoc(doc(db, "stores", storeId), {
           ...storePatch,
           storeId,
@@ -318,16 +472,16 @@
         }
         window.marcarSync(true);
         return true;
-      } catch (_) {
+      } catch (err) {
+        console.error("Error guardando activación:", err);
         window.marcarSync(false);
         return false;
       }
     };
 
     window.actualizarEstadoPagoNube = async function(reqId, nuevoEstado) {
-      if (!navigator.onLine || !reqId) return false;
+      if (!navigator.onLine || !reqId || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return false;
       try {
-        if (!auth.currentUser) await signInAnonymously(auth);
         await setDoc(doc(db, "subscription_requests", reqId), {
           status: nuevoEstado,
           reviewedAt: serverTimestamp()
@@ -449,7 +603,7 @@
         usdPagado = raw / tasaBcv;
       }
 
-      const red = Math.round(usdPagado * 2) / 2; // redondeo a 0.50 para evitar decimales raros
+      const red = Math.round(usdPagado * 2) / 2;
       let elegidoPlan = "plan1";
       let extrasCalc = 0;
 
@@ -503,7 +657,7 @@
       const idx = negocios.findIndex(n => (n.storeId || n.id) === sid);
       const prev = idx >= 0 ? negocios[idx] : { storeId: sid, nombre: nombre || sid, createdAt: Date.now() };
       const baseMs = Math.max(Date.now(), Number(prev.lockDateMs || prev.paidUntil || prev.trialEndsAt || Date.now()));
-      const dias = Math.max(1, parseInt(diasVigencia || 30, 10) || 30);
+      const dias = Math.max(0, parseInt(diasVigencia ?? 30, 10) || 0);
       const nuevoVencMs = baseMs + (dias * 24 * 60 * 60 * 1000);
       const pId = PLANES[planId] ? planId : "plan1";
       const ex = Math.max(0, parseInt(extraEmployees || 0, 10) || 0);
