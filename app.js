@@ -33,8 +33,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Correos / cuentas exentas de bloqueo automático por vencimiento
-const EXEMPT_EMAILS = ["joelvysalazar@gmail.com"];
+// Cuenta exclusiva de administrador
+const ADMIN_EMAIL = "joelvysalazar@gmail.com";
+const EXEMPT_EMAILS = [ADMIN_EMAIL];
+
+function isAdminUser(user) {
+  return Boolean(user && user.email && user.email.trim().toLowerCase() === ADMIN_EMAIL);
+}
 
 function isExemptStore(store) {
   const email = (store?.ownerEmail || "").trim().toLowerCase();
@@ -92,18 +97,30 @@ function showToast(message, type = "ok") {
 }
 
 // =========================================================================
-// AUTENTICACIÓN DE ADMINISTRADOR
+// AUTENTICACIÓN EXCLUSIVA DE ADMINISTRADOR
 // =========================================================================
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const feedback = document.getElementById("loginFeedback");
   feedback.className = "feedback";
 
-  const email = document.getElementById("loginEmail").value.trim();
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
   const password = document.getElementById("loginPassword").value;
+
+  if (email !== ADMIN_EMAIL) {
+    feedback.textContent = "Acceso denegado: solo la cuenta de administrador puede iniciar sesión.";
+    feedback.classList.add("err");
+    return;
+  }
 
   try {
     await signInWithEmailAndPassword(auth, email, password);
+    if (!isAdminUser(auth.currentUser)) {
+      await signOut(auth);
+      feedback.textContent = "Acceso denegado: esta cuenta no está autorizada como administrador.";
+      feedback.classList.add("err");
+      return;
+    }
     feedback.textContent = "";
   } catch (err) {
     console.error(err);
@@ -116,12 +133,24 @@ btnLogout.addEventListener("click", async () => {
   await signOut(auth);
 });
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (unsubStores) { unsubStores(); unsubStores = null; }
   if (unsubRefs) { unsubRefs(); unsubRefs = null; }
   initialCheckDone = false;
 
-  if (user) {
+  if (user && !isAdminUser(user)) {
+    await signOut(auth);
+    loginSection.style.display = "block";
+    panelSection.style.display = "none";
+    btnLogout.style.display = "none";
+    btnRunAutoCheck.style.display = "none";
+    dbStatus.textContent = "Solo admin";
+    dbStatus.className = "badge badge-bad";
+    showToast("Acceso denegado: solo la cuenta de administrador puede entrar.", "err");
+    return;
+  }
+
+  if (user && isAdminUser(user)) {
     loginSection.style.display = "none";
     panelSection.style.display = "flex";
     btnLogout.style.display = "inline-block";
@@ -427,7 +456,7 @@ window.toggleStoreBlock = async function (storeId, shouldBlock) {
   const targetDocId = store?.id || docId;
 
   if (shouldBlock && store && isExemptStore(store)) {
-    showToast("Este correo está configurado como exento y no puede bloquearse.", "warn");
+    showToast("Esta cuenta está configurada como exenta y no puede bloquearse.", "warn");
     return;
   }
 
@@ -470,7 +499,7 @@ window.toggleStoreBlock = async function (storeId, shouldBlock) {
 // =========================================================================
 function startRealtimeListeners() {
   unsubStores = onSnapshot(collection(db, STORES_COL), async (snap) => {
-    dbStatus.textContent = "Conectado a Firebase";
+    dbStatus.textContent = "Administrador · Conectado";
     dbStatus.className = "badge badge-ok";
 
     storesCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -597,7 +626,7 @@ function escapeHtml(str) {
 }
 
 function escapeJs(str) {
-  return String(str).replace(/\/g, "\\").replace(/'/g, "\'");
+  return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
 if ("serviceWorker" in navigator) {

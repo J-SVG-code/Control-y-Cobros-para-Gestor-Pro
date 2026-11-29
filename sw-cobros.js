@@ -1,4 +1,4 @@
-const CACHE_COBROS = "gestorpro-cobros-v2";
+const CACHE_COBROS = "gestorpro-cobros-v3";
 const ARCHIVOS_COBROS = [
   "./",
   "./index.html",
@@ -34,7 +34,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Para navegación HTML: red primero, respaldo en caché
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request)
@@ -48,7 +47,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Para recursos locales (JS, CSS, iconos): caché primero, actualización en segundo plano
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
