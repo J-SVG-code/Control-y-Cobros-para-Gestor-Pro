@@ -1,19 +1,19 @@
 {
-  "name": "Gestor Pro — Control de Cobros",
+  "name": "Control de Cobros - GestorPro",
   "short_name": "Control Cobros",
-  "description": "Panel de control de cobros, suscripciones y vencimientos para Gestor Pro.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
   "background_color": "#0f172a",
-  "theme_color": "#0b1220",
+  "theme_color": "#1e3a8a",
+  "description": "Panel de control de suscripciones, planes ($6 / $10 / $23 + $2/empleado extra), vencimientos, bloqueo y verificación de Pago Móvil para GestorPro.",
   "icons": [
     {
       "src": "./icono-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icono-512.png",

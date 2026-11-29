@@ -2,181 +2,1055 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestor Pro — Control de Cobros</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control de Cobros — GestorPro</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icono-192.png" />
   <link rel="apple-touch-icon" href="./icono-192.png" />
-  <meta name="theme-color" content="#0b1220" />
+  <meta name="theme_color" content="#1e3a8a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <header class="topbar">
-    <div>
-      <h1>Gestor Pro · Control de Cobros</h1>
-      <p class="subtitle">1er mes gratis por negocio · Planes de 1 o 3 meses · Cobro el mismo día de ingreso</p>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Modal Aviso -->
+  <div id="modal-aviso" class="fixed inset-0 bg-slate-950/75 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-900 font-black flex items-center justify-center">💼</div>
+        <div>
+          <h3 id="aviso-titulo" class="text-sm font-black text-slate-900">Control de Cobros</h3>
+          <p class="text-[10px] text-slate-400">GestorPro • Joelbi José Salazar Vargas</p>
+        </div>
+      </div>
+      <p id="aviso-mensaje" class="text-xs text-slate-600 leading-relaxed"></p>
+      <button type="button" onclick="cerrarAviso()" class="w-full bg-blue-900 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-blue-800 transition">
+        Entendido
+      </button>
     </div>
-    <div class="header-actions">
-      <span id="dbStatus" class="badge badge-warn">Inicia sesión</span>
-      <button id="btnRunAutoCheck" class="btn btn-secondary btn-sm" style="display:none;">Revisar vencimientos</button>
-      <button id="btnLogout" class="btn btn-secondary btn-sm" style="display:none;">Cerrar sesión</button>
+  </div>
+
+  <!-- Encabezado -->
+  <header class="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-900 text-white px-4 py-3.5 shadow-lg sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="./icono-192.png" alt="Control de Cobros" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shrink-0" />
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-black truncate">Control de Cobros</h1>
+            <span id="sync-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">LOCAL</span>
+          </div>
+          <p class="text-[10px] text-blue-200 truncate">Planes GestorPro ($6 / $10 / $23 + $2/extra) • Tasa BCV</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="sincronizarTodoNube()" class="bg-blue-800 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-blue-600 transition">
+          🔄 Sync
+        </button>
+        <button type="button" onclick="exportarRespaldoJson()" class="bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
+          💾 JSON
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Notificación global no intrusiva -->
-  <div id="globalToast" class="global-toast" role="status" aria-live="polite" style="display:none;"></div>
+  <main class="max-w-3xl w-full mx-auto p-4 space-y-4 flex-1 pb-12">
 
-  <!-- Login de Administrador -->
-  <section id="loginSection" class="container">
-    <div class="card login-card">
-      <h2>Acceso de Administrador</h2>
-      <p class="hint">Acceso exclusivo para la cuenta administradora en Firebase Auth.</p>
-      <form id="loginForm" class="form-grid">
-        <label class="full-span">
-          Correo de administrador *
-          <input type="email" id="loginEmail" placeholder="tu-correo@ejemplo.com" autocomplete="username" required />
-        </label>
-        <label class="full-span">
-          Contraseña *
-          <input type="password" id="loginPassword" placeholder="Tu contraseña" autocomplete="current-password" required />
-        </label>
-        <button type="submit" class="btn btn-primary full-span">Entrar como administrador</button>
-      </form>
-      <div id="loginFeedback" class="feedback" role="status"></div>
-    </div>
-  </section>
-
-  <!-- Panel Principal (visible tras iniciar sesión) -->
-  <main id="panelSection" class="container" style="display:none;">
-    <!-- Resumen rápido -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span>Negocios registrados</span>
-        <strong id="statTotal">0</strong>
+    <!-- Métricas de Cobros y Planes -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-[10px] font-bold text-slate-500">Negocios Registrados</p>
+        <p id="kpi-total-negocios" class="text-lg font-black text-slate-900 mt-0.5">0</p>
       </div>
-      <div class="stat-card">
-        <span>Activos / Mes gratis</span>
-        <strong id="statActive">0</strong>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-[10px] font-bold text-slate-500">Activos / Prueba</p>
+        <p id="kpi-activos" class="text-lg font-black text-emerald-700 mt-0.5">0</p>
       </div>
-      <div class="stat-card">
-        <span>Bloqueados por falta de pago</span>
-        <strong id="statBlocked">0</strong>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-[10px] font-bold text-slate-500">Vencidos / Bloqueados</p>
+        <p id="kpi-vencidos" class="text-lg font-black text-red-600 mt-0.5">0</p>
       </div>
-      <div class="stat-card">
-        <span>Referencias registradas</span>
-        <strong id="statRefs">0</strong>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-[10px] font-bold text-slate-500">Mensualidad Est. (USD)</p>
+        <p id="kpi-ingreso-usd" class="text-lg font-black text-blue-900 mt-0.5">$0.00</p>
       </div>
     </section>
 
-    <div class="two-col">
-      <!-- Registrar nuevo negocio (1er mes gratis) -->
-      <section class="card">
-        <h2>1. Registrar nuevo negocio (1er mes gratis)</h2>
-        <p class="hint">Cada negocio nuevo recibe su primer mes gratis y cobra el mismo día de su ingreso cada mes.</p>
-        <form id="registerStoreForm" class="form-grid">
-          <label>
-            ID del negocio (`storeId`) *
-            <input type="text" id="regStoreId" placeholder="Ej: neg_1024 o TIENDA-01" required />
-          </label>
-          <label>
-            Correo electrónico del usuario *
-            <input type="email" id="regEmail" placeholder="correo@ejemplo.com" required />
-          </label>
-          <label>
-            Nombre del negocio
-            <input type="text" id="regBizName" placeholder="Ej: Bodega Central" />
-          </label>
-          <label>
-            Fecha de ingreso
-            <input type="date" id="regDate" required />
-          </label>
-          <button type="submit" class="btn btn-primary full-span">Registrar negocio (Mes gratis)</button>
+    <!-- Tasa BCV Global de Referencia -->
+    <section class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div>
+        <p class="text-xs font-black text-slate-900">💱 Tasa de Cambio de Referencia (BCV)</p>
+        <p class="text-[11px] text-slate-500">Calcula el monto en bolívares de Plan 1 ($6), Plan 2 ($10), Plan 3 ($23) y empleados extra (+$2 c/u).</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs font-bold text-slate-600">1 USD =</span>
+        <input type="number" step="0.01" id="global-tasa-bcv" oninput="guardarTasaGlobalBcv()" class="w-28 p-2 text-xs font-extrabold border-2 border-slate-300 rounded-xl bg-slate-50" placeholder="0.00" />
+        <span class="text-xs font-bold text-slate-600">Bs.</span>
+      </div>
+    </section>
+
+    <!-- Navegación de Pestañas -->
+    <nav class="flex gap-2 overflow-x-auto pb-1">
+      <button type="button" id="tab-negocios" onclick="cambiarPestana('negocios')" class="tab-btn-active px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+        🏢 Negocios y Planes
+      </button>
+      <button type="button" id="tab-pagos" onclick="cambiarPestana('pagos')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+        📲 Solicitudes Pago Móvil (<span id="badge-pagos-pendientes">0</span>)
+      </button>
+      <button type="button" id="tab-planes" onclick="cambiarPestana('planes')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+        📋 Tabla de Planes y Calculadora
+      </button>
+    </nav>
+
+    <!-- ==================== PESTAÑA 1: NEGOCIOS Y PLANES ==================== -->
+    <section id="sec-negocios" class="space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-black text-slate-900">➕ Registrar / Actualizar Negocio de GestorPro</h2>
+          <span class="text-[10px] font-bold bg-blue-50 text-blue-900 px-2.5 py-1 rounded-lg border border-blue-200">
+            Prueba inicial: 30 días
+          </span>
+        </div>
+
+        <form id="form-cobro-negocio" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">ID del Negocio (storeId) *</label>
+              <input type="text" id="biz-store-id" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl font-mono uppercase" placeholder="Ej. BIZ-ABC123-XYZ9" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Nombre del Negocio *</label>
+              <input type="text" id="biz-nombre" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl" placeholder="Ej. Bodega La Esperanza" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Cédula / RIF</label>
+              <input type="text" id="biz-rif" class="w-full p-2.5 text-xs border border-slate-300 rounded-xl" placeholder="Ej. J-40123456-9" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Correo del Dueño</label>
+              <input type="email" id="biz-owner-email" class="w-full p-2.5 text-xs border border-slate-300 rounded-xl" placeholder="dueno@correo.com" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Plan GestorPro *</label>
+              <select id="biz-plan-id" onchange="actualizarCalculadoraForm()" class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl bg-white font-bold">
+                <option value="plan1">Plan 1 - Individual ($6/mes)</option>
+                <option value="plan2">Plan 2 - Negocio ($10/mes)</option>
+                <option value="plan3">Plan 3 - Empresa ($23/mes)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Empleados Extra (+$2 c/u)</label>
+              <input type="number" id="biz-extra-emp" min="0" max="50" value="0" oninput="actualizarCalculadoraForm()" class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Tasa BCV Negocio</label>
+              <input type="number" step="0.01" id="biz-tasa-bcv" oninput="actualizarCalculadoraForm()" class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl font-bold" placeholder="Usa tasa global" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Fecha de Ingreso</label>
+              <input type="date" id="biz-fecha-ingreso" class="w-full p-2.5 text-xs border border-slate-300 rounded-xl bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Fecha / Hora Límite (Vencimiento / Bloqueo) *</label>
+              <input type="datetime-local" id="biz-vencimiento" required class="w-full p-2.5 text-xs border-2 border-slate-300 rounded-xl bg-white" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span id="form-plan-alcance" class="font-bold text-slate-700">1 usuario (Dueño) • Nube y todas las funciones</span>
+              <span id="form-plan-monto" class="font-black text-blue-950">$6.00 / mes</span>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-extrabold text-red-700 cursor-pointer pt-1">
+              <input type="checkbox" id="biz-inhabilitado" class="w-4 h-4 rounded border-red-400" />
+              <span>Inhabilitar manualmente este negocio (bloquea acceso excepto Suscripción)</span>
+            </label>
+            <input type="text" id="biz-motivo-bloqueo" class="w-full p-2 text-xs border border-slate-300 rounded-xl bg-white" placeholder="Motivo de bloqueo o nota interna (opcional)" />
+          </div>
+
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 bg-blue-900 hover:bg-blue-800 text-white font-extrabold py-3 rounded-xl text-xs transition shadow">
+              💾 Guardar Negocio y Sincronizar
+            </button>
+            <button type="button" onclick="limpiarFormularioNegocio()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-3 rounded-xl text-xs transition">
+              Limpiar
+            </button>
+          </div>
         </form>
-        <div id="registerFeedback" class="feedback" role="status"></div>
-      </section>
-
-      <!-- Validar y aplicar pago por ID + Referencia -->
-      <section class="card">
-        <h2>2. Aplicar pago (ID + Referencia)</h2>
-        <p class="hint">Pega el ID del negocio, elige el plan (1 o 3 meses) y pon la referencia sin repetir.</p>
-        <form id="applyPaymentForm" class="form-grid">
-          <label>
-            ID del negocio (`storeId`) *
-            <input type="text" id="payStoreId" placeholder="Ej: neg_1024" required />
-          </label>
-          <label>
-            Código de referencia (Pago Móvil / Transf.) *
-            <input type="text" id="payRef" placeholder="Ej: 0048192034" required />
-          </label>
-          <label>
-            Plan a aplicar *
-            <select id="payMonths" required>
-              <option value="1" selected>1 mes</option>
-              <option value="3">3 meses</option>
-            </select>
-          </label>
-          <label>
-            Monto (opcional)
-            <input type="text" id="payAmount" placeholder="Ej: $6 (1m) / $15 (3m)" />
-          </label>
-          <label class="full-span">
-            Fecha de pago
-            <input type="date" id="payDate" required />
-          </label>
-          <button type="submit" class="btn btn-success full-span">Validar referencia y activar plan</button>
-        </form>
-        <div id="paymentFeedback" class="feedback" role="status"></div>
-      </section>
-    </div>
-
-    <!-- Listado de negocios -->
-    <section class="card">
-      <div class="card-header-row">
-        <h2>Negocios registrados y estatus</h2>
-        <input type="search" id="searchInput" class="search-input" placeholder="Buscar por ID, correo o nombre..." />
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID Negocio</th>
-              <th>Correo</th>
-              <th>Negocio</th>
-              <th>Ingreso / Día cobro</th>
-              <th>Próximo vencimiento</th>
-              <th>Estatus</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="storesTableBody">
-            <tr><td colspan="7" class="empty-row">Cargando negocios...</td></tr>
-          </tbody>
-        </table>
+
+      <!-- Buscador y Filtro -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="filtro-texto" oninput="renderNegocios()" class="flex-1 p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar por ID, nombre, RIF o correo..." />
+          <select id="filtro-estado" onchange="renderNegocios()" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-bold">
+            <option value="todos">Todos los estados</option>
+            <option value="activo_prueba">Activos / En Prueba</option>
+            <option value="por_vencer">Por vencer (≤ 3 días)</option>
+            <option value="vencido">Vencidos</option>
+            <option value="inhabilitado">Inhabilitados</option>
+          </select>
+        </div>
+        <div id="lista-negocios" class="space-y-2.5"></div>
       </div>
     </section>
 
-    <!-- Historial de referencias usadas -->
-    <section class="card">
-      <h2>Referencias de pago registradas (anti-duplicados)</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Referencia</th>
-              <th>ID Negocio</th>
-              <th>Plan / Monto</th>
-              <th>Fecha pago</th>
-              <th>Próximo vencimiento</th>
-            </tr>
-          </thead>
-          <tbody id="refsTableBody">
-            <tr><td colspan="5" class="empty-row">Sin referencias aún.</td></tr>
-          </tbody>
-        </table>
+    <!-- ==================== PESTAÑA 2: SOLICITUDES PAGO MÓVIL ==================== -->
+    <section id="sec-pagos" class="space-y-3 hidden">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-black text-slate-900">📲 Comprobantes / Solicitudes de Pago Móvil</h2>
+          <button type="button" onclick="cargarSolicitudesPagoNube()" class="text-xs font-bold bg-blue-50 text-blue-900 px-3 py-1.5 rounded-xl border border-blue-200">
+            🔄 Actualizar
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500">
+          Al aprobar una solicitud, puedes extender la vigencia del negocio (+30 días desde la fecha actual o desde su vencimiento actual) y aplicar su plan y empleados extra.
+        </p>
+        <div id="lista-solicitudes-pago" class="space-y-2.5 pt-1"></div>
       </div>
     </section>
+
+    <!-- ==================== PESTAÑA 3: TABLA DE PLANES Y CALCULADORA ==================== -->
+    <section id="sec-planes" class="space-y-4 hidden">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-black text-slate-900">📋 Planes Oficiales de GestorPro</h2>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Todos los planes incluyen sincronización en la nube y todas las funciones del sistema; la diferencia entre planes radica en el límite de dispositivos/roles sincronizados por negocio y el cobro mensual a tasa BCV. Cada negocio cuenta con <b>1 mes gratis de prueba</b> desde su fecha de ingreso.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-1.5">
+            <span class="text-[10px] font-black uppercase bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full">Plan 1</span>
+            <h3 class="text-sm font-black text-slate-900">Individual — $6/mes</h3>
+            <p class="text-xs text-slate-600">1 usuario (Solo Dueño). Nube y todas las funciones activas.</p>
+            <p class="text-[11px] font-bold text-blue-900 pt-1" id="calc-ref-plan1">Equivale a Bs. --</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border-2 border-blue-200 bg-blue-50/50 space-y-1.5">
+            <span class="text-[10px] font-black uppercase bg-blue-900 text-white px-2 py-0.5 rounded-full">Plan 2</span>
+            <h3 class="text-sm font-black text-slate-900">Negocio — $10/mes</h3>
+            <p class="text-xs text-slate-600">Dueño + hasta 2 Empleados. Nube y todas las funciones activas.</p>
+            <p class="text-[11px] font-bold text-blue-900 pt-1" id="calc-ref-plan2">Equivale a Bs. --</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-amber-300 bg-amber-50/60 space-y-1.5">
+            <span class="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full">Plan 3</span>
+            <h3 class="text-sm font-black text-slate-900">Empresa — $23/mes</h3>
+            <p class="text-xs text-slate-600">Dueños/Socios (hasta 3) + Encargado (1) + hasta 5 Empleados.</p>
+            <p class="text-[11px] font-bold text-blue-900 pt-1" id="calc-ref-plan3">Equivale a Bs. --</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 text-white p-3.5 rounded-2xl text-xs space-y-1">
+          <p class="font-black text-amber-300">➕ Empleados Extra: +$2/mes por cada empleado adicional</p>
+          <p class="text-slate-200">Datos oficiales de Pago Móvil: Banco <b>0102</b> • Teléfono <b>04121988110</b> • C.I./RIF <b>30022433</b>.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
-  <script type="module" src="./app.js"></script>
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500">
+    Control de Cobros — GestorPro • Desarrollado por <b>Joelbi José Salazar Vargas</b>
+  </footer>
+
+  <!-- ==================== FIREBASE SDK ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      collection,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAtFPX1nB7dLgbQWAHBnqv3N2-hL5eWHgo",
+      authDomain: "gestor-pro-venezuela.firebaseapp.com",
+      projectId: "gestor-pro-venezuela",
+      storageBucket: "gestor-pro-venezuela.firebasestorage.app",
+      messagingSenderId: "767203590243",
+      appId: "1:767203590243:web:dffac7819a1101ae733856"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user && navigator.onLine) {
+        try {
+          await signInAnonymously(auth);
+        } catch (_) {}
+      }
+      if (user && navigator.onLine) {
+        window.marcarNubeConectada(true);
+        await window.cargarDatosInicialesNube();
+      }
+    });
+
+    window.cargarDatosInicialesNube = async function() {
+      if (!navigator.onLine) return;
+      try {
+        const storesSnap = await getDocs(collection(db, "stores"));
+        const remStores = [];
+        storesSnap.forEach((d) => {
+          remStores.push({ storeId: d.id, ...d.data() });
+        });
+        if (remStores.length > 0 && typeof window.fusionarTiendasDesdeNube === "function") {
+          window.fusionarTiendasDesdeNube(remStores);
+        }
+        await window.cargarSolicitudesPagoNube();
+        window.marcarNubeConectada(true);
+      } catch (_) {
+        window.marcarNubeConectada(false);
+      }
+    };
+
+    window.cargarSolicitudesPagoNube = async function() {
+      if (!navigator.onLine) return;
+      try {
+        const snap = await getDocs(collection(db, "subscription_requests"));
+        const lista = [];
+        snap.forEach((d) => {
+          lista.push({ id: d.id, ...d.data() });
+        });
+        lista.sort((a, b) => {
+          const ta = a.createdAt && typeof a.createdAt.toMillis === "function" ? a.createdAt.toMillis() : 0;
+          const tb = b.createdAt && typeof b.createdAt.toMillis === "function" ? b.createdAt.toMillis() : 0;
+          return tb - ta;
+        });
+        if (typeof window.establecerSolicitudesPago === "function") {
+          window.establecerSolicitudesPago(lista);
+        }
+      } catch (_) {}
+    };
+
+    window.guardarCobroNegocioNube = async function(storeId, storePatch, lockPatch) {
+      if (!navigator.onLine || !storeId) return false;
+      try {
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+        await setDoc(doc(db, "stores", storeId), {
+          ...storePatch,
+          storeId,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        if (lockPatch) {
+          await setDoc(doc(db, "lock_schedules", storeId), {
+            ...lockPatch,
+            storeId,
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
+        window.marcarNubeConectada(true);
+        return true;
+      } catch (_) {
+        window.marcarNubeConectada(false);
+        return false;
+      }
+    };
+
+    window.marcarSolicitudPagoEstadoNube = async function(reqId, nuevoEstado) {
+      if (!navigator.onLine || !reqId) return false;
+      try {
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+        await setDoc(doc(db, "subscription_requests", reqId), {
+          status: nuevoEstado,
+          reviewedAt: serverTimestamp()
+        }, { merge: true });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+  </script>
+
+  <!-- ==================== LÓGICA PRINCIPAL CONTROL DE COBROS ==================== -->
+  <script>
+    const PLANES = {
+      plan1: { id: "plan1", nombre: "Plan 1 - Individual", precioBase: 6, maxEmpBase: 0, maxEnc: 0, maxSoc: 0, desc: "1 usuario (Dueño) • Nube y todas las funciones" },
+      plan2: { id: "plan2", nombre: "Plan 2 - Negocio", precioBase: 10, maxEmpBase: 2, maxEnc: 0, maxSoc: 0, desc: "Dueño + hasta 2 Empleados • Nube y todas las funciones" },
+      plan3: { id: "plan3", nombre: "Plan 3 - Empresa", precioBase: 23, maxEmpBase: 5, maxEnc: 1, maxSoc: 3, desc: "Dueños/Socios + Encargado + hasta 5 Empleados • Nube y todas las funciones" }
+    };
+
+    let negocios = JSON.parse(localStorage.getItem("cc_gp_negocios") || "[]");
+    let solicitudesPago = JSON.parse(localStorage.getItem("cc_gp_pagos") || "[]");
+    let tasaGlobalBcv = parseFloat(localStorage.getItem("cc_gp_tasa_bcv") || "0") || 0;
+
+    function mostrarAviso(msg, titulo = "Control de Cobros") {
+      document.getElementById("aviso-titulo").innerText = titulo;
+      document.getElementById("aviso-mensaje").innerText = msg;
+      document.getElementById("modal-aviso").classList.remove("hidden");
+    }
+
+    function cerrarAviso() {
+      document.getElementById("modal-aviso").classList.add("hidden");
+    }
+
+    function marcarNubeConectada(ok) {
+      const badge = document.getElementById("sync-badge");
+      if (!badge) return;
+      if (!navigator.onLine) {
+        badge.innerText = "OFFLINE";
+        badge.className = "text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950";
+      } else if (ok) {
+        badge.innerText = "FIREBASE SYNC";
+        badge.className = "text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950";
+      } else {
+        badge.innerText = "LOCAL";
+        badge.className = "text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-900";
+      }
+    }
+
+    function guardarLocal() {
+      localStorage.setItem("cc_gp_negocios", JSON.stringify(negocios));
+      localStorage.setItem("cc_gp_pagos", JSON.stringify(solicitudesPago));
+      localStorage.setItem("cc_gp_tasa_bcv", String(tasaGlobalBcv || 0));
+    }
+
+    function guardarTasaGlobalBcv() {
+      const val = parseFloat(document.getElementById("global-tasa-bcv").value) || 0;
+      tasaGlobalBcv = val > 0 ? val : 0;
+      guardarLocal();
+      actualizarReferenciasTablaPlanes();
+      actualizarCalculadoraForm();
+      renderNegocios();
+      renderSolicitudesPago();
+    }
+
+    function calcularMensualidadUsd(planId, extraEmp) {
+      const p = PLANES[planId] || PLANES.plan1;
+      const extras = Math.max(0, parseInt(extraEmp || 0, 10) || 0);
+      return p.precioBase + (extras * 2);
+    }
+
+    function obtenerTasaEfectiva(neg) {
+      if (neg && Number(neg.tasaUsdLocal) > 0) return Number(neg.tasaUsdLocal);
+      if (tasaGlobalBcv > 0) return tasaGlobalBcv;
+      return 0;
+    }
+
+    function actualizarReferenciasTablaPlanes() {
+      const ids = ["plan1", "plan2", "plan3"];
+      ids.forEach((pid) => {
+        const el = document.getElementById("calc-ref-" + pid);
+        if (!el) return;
+        const usd = PLANES[pid].precioBase;
+        el.innerText = tasaGlobalBcv > 0
+          ? `Equivale a Bs. ${(usd * tasaGlobalBcv).toFixed(2)} (a tasa Bs. ${tasaGlobalBcv.toFixed(2)})`
+          : "Ingresa la tasa BCV arriba para ver en Bs.";
+      });
+    }
+
+    function actualizarCalculadoraForm() {
+      const planId = document.getElementById("biz-plan-id").value || "plan1";
+      const extraEmp = Math.max(0, parseInt(document.getElementById("biz-extra-emp").value || "0", 10) || 0);
+      const tasaPropia = parseFloat(document.getElementById("biz-tasa-bcv").value) || 0;
+      const tasaUso = tasaPropia > 0 ? tasaPropia : tasaGlobalBcv;
+
+      const plan = PLANES[planId] || PLANES.plan1;
+      const totalUsd = calcularMensualidadUsd(planId, extraEmp);
+      const totalEmp = plan.maxEmpBase + extraEmp;
+
+      let alcance = "";
+      if (planId === "plan1") {
+        alcance = extraEmp > 0
+          ? `Dueño + ${extraEmp} empleado(s) extra (${1 + extraEmp} equipos)`
+          : "1 usuario (Solo Dueño) • Nube activa";
+      } else if (planId === "plan2") {
+        alcance = `Dueño + hasta ${totalEmp} empleado(s) • Nube activa`;
+      } else {
+        alcance = `Socios (hasta ${plan.maxSoc}) + Encargado (${plan.maxEnc}) + hasta ${totalEmp} empleado(s)`;
+      }
+
+      document.getElementById("form-plan-alcance").innerText = alcance;
+      document.getElementById("form-plan-monto").innerText = tasaUso > 0
+        ? `$${totalUsd.toFixed(2)} / mes (Bs. ${(totalUsd * tasaUso).toFixed(2)})`
+        : `$${totalUsd.toFixed(2)} / mes`;
+    }
+
+    function toDatetimeLocalValue(ms) {
+      if (!ms || isNaN(Number(ms))) return "";
+      const d = new Date(Number(ms));
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function toDateInputValue(ms) {
+      if (!ms || isNaN(Number(ms))) return "";
+      const d = new Date(Number(ms));
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function evaluarEstadoNegocio(neg) {
+      const now = Date.now();
+      const inhabilitado = (
+        neg.suspended === true ||
+        neg.bloqueadoManual === true ||
+        neg.inhabilitada === true ||
+        neg.activa === false ||
+        neg.status === "suspended" ||
+        neg.status === "disabled"
+      );
+
+      const vencMs = Number(neg.lockDateMs || neg.paidUntil || neg.trialEndsAt || 0);
+      const diasRestantes = vencMs > 0 ? Math.ceil((vencMs - now) / (24 * 60 * 60 * 1000)) : 0;
+
+      if (inhabilitado) {
+        return { clave: "inhabilitado", etiqueta: "INHABILITADO", clase: "status-pill-disabled", vencMs, diasRestantes };
+      }
+      if (vencMs > 0 && now >= vencMs) {
+        return { clave: "vencido", etiqueta: "VENCIDO", clase: "status-pill-expired", vencMs, diasRestantes };
+      }
+      if (vencMs > 0 && diasRestantes <= 3) {
+        return { clave: "por_vencer", etiqueta: `VENCE EN ${Math.max(0, diasRestantes)}D`, clase: "status-pill-expiring", vencMs, diasRestantes };
+      }
+      const esPagado = neg.status === "active" || (Number(neg.paidUntil || 0) > Number(neg.trialEndsAt || 0));
+      return {
+        clave: "activo_prueba",
+        etiqueta: esPagado ? "ACTIVO" : "PRUEBA (1 MES)",
+        clase: esPagado ? "status-pill-active" : "status-pill-trial",
+        vencMs,
+        diasRestantes
+      };
+    }
+
+    document.getElementById("form-cobro-negocio").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const storeId = document.getElementById("biz-store-id").value.trim().toUpperCase();
+      const nombre = document.getElementById("biz-nombre").value.trim();
+      const docIdentidad = document.getElementById("biz-rif").value.trim();
+      const ownerEmail = document.getElementById("biz-owner-email").value.trim();
+      const planId = document.getElementById("biz-plan-id").value;
+      const extraEmployees = Math.max(0, parseInt(document.getElementById("biz-extra-emp").value || "0", 10) || 0);
+      const tasaPropia = parseFloat(document.getElementById("biz-tasa-bcv").value) || 0;
+      const fechaIngStr = document.getElementById("biz-fecha-ingreso").value;
+      const vencStr = document.getElementById("biz-vencimiento").value;
+      const bloqueadoManual = document.getElementById("biz-inhabilitado").checked;
+      const motivoBloqueo = document.getElementById("biz-motivo-bloqueo").value.trim();
+
+      if (!storeId || !nombre || !vencStr) {
+        return mostrarAviso("Completa el ID del negocio, su nombre y la fecha/hora de vencimiento.", "Campos obligatorios");
+      }
+
+      const vencMs = Date.parse(vencStr);
+      if (isNaN(vencMs)) {
+        return mostrarAviso("La fecha de vencimiento no es válida.", "Fecha inválida");
+      }
+
+      const createdAt = fechaIngStr ? (Date.parse(fechaIngStr + "T00:00:00") || Date.now()) : Date.now();
+      const idx = negocios.findIndex(n => (n.storeId || n.id) === storeId);
+      const baseExistente = idx >= 0 ? negocios[idx] : {};
+
+      const statusCalculado = bloqueadoManual
+        ? "disabled"
+        : (Date.now() >= vencMs ? "expired" : "active");
+
+      const registro = {
+        ...baseExistente,
+        id: storeId,
+        storeId,
+        nombre,
+        docIdentidad,
+        ownerEmail,
+        planId,
+        extraEmployees,
+        tasaUsdLocal: tasaPropia > 0 ? tasaPropia : (baseExistente.tasaUsdLocal || tasaGlobalBcv || 1),
+        createdAt,
+        paidUntil: vencMs,
+        lockDateMs: vencMs,
+        bloqueadoManual,
+        suspended: bloqueadoManual,
+        status: statusCalculado,
+        motivoBloqueo,
+        suspensionReason: bloqueadoManual ? (motivoBloqueo || "Inhabilitado desde Control de Cobros") : ""
+      };
+
+      if (idx >= 0) negocios[idx] = registro;
+      else negocios.unshift(registro);
+
+      guardarLocal();
+      renderNegocios();
+      actualizarKpis();
+
+      if (navigator.onLine && typeof window.guardarCobroNegocioNube === "function") {
+        const ok = await window.guardarCobroNegocioNube(
+          storeId,
+          {
+            nombre,
+            docIdentidad,
+            ownerEmail,
+            planId,
+            extraEmployees,
+            createdAt,
+            paidUntil: vencMs,
+            lockDateMs: vencMs,
+            bloqueadoManual,
+            suspended: bloqueadoManual,
+            status: statusCalculado,
+            motivoBloqueo,
+            suspensionReason: bloqueadoManual ? (motivoBloqueo || "Inhabilitado desde Control de Cobros") : ""
+          },
+          {
+            lockDateMs: vencMs,
+            lockDateISO: new Date(vencMs).toISOString(),
+            bloqueadoManual,
+            motivoBloqueo,
+            planId,
+            extraEmployees
+          }
+        );
+        mostrarAviso(
+          ok
+            ? `Negocio "${nombre}" (${storeId}) guardado y sincronizado con Firebase.`
+            : `Negocio "${nombre}" (${storeId}) guardado localmente. Se sincronizará cuando haya conexión.`,
+          "Registro Guardado"
+        );
+      } else {
+        mostrarAviso(`Negocio "${nombre}" (${storeId}) guardado en el dispositivo.`, "Registro Guardado");
+      }
+    });
+
+    function limpiarFormularioNegocio() {
+      document.getElementById("form-cobro-negocio").reset();
+      const ahora = Date.now();
+      document.getElementById("biz-fecha-ingreso").value = toDateInputValue(ahora);
+      document.getElementById("biz-vencimiento").value = toDatetimeLocalValue(ahora + (30 * 24 * 60 * 60 * 1000));
+      document.getElementById("biz-plan-id").value = "plan1";
+      document.getElementById("biz-extra-emp").value = "0";
+      actualizarCalculadoraForm();
+    }
+
+    function cargarNegocioEnFormulario(storeId) {
+      const neg = negocios.find(n => (n.storeId || n.id) === storeId);
+      if (!neg) return;
+      document.getElementById("biz-store-id").value = neg.storeId || neg.id;
+      document.getElementById("biz-nombre").value = neg.nombre || "";
+      document.getElementById("biz-rif").value = neg.docIdentidad || "";
+      document.getElementById("biz-owner-email").value = neg.ownerEmail || "";
+      document.getElementById("biz-plan-id").value = PLANES[neg.planId] ? neg.planId : "plan1";
+      document.getElementById("biz-extra-emp").value = neg.extraEmployees || 0;
+      document.getElementById("biz-tasa-bcv").value = neg.tasaUsdLocal || "";
+      document.getElementById("biz-fecha-ingreso").value = toDateInputValue(neg.createdAt || Date.now());
+      const venc = Number(neg.lockDateMs || neg.paidUntil || neg.trialEndsAt || (Date.now() + 30 * 86400000));
+      document.getElementById("biz-vencimiento").value = toDatetimeLocalValue(venc);
+      document.getElementById("biz-inhabilitado").checked = !!(neg.bloqueadoManual || neg.suspended);
+      document.getElementById("biz-motivo-bloqueo").value = neg.motivoBloqueo || neg.suspensionReason || "";
+      actualizarCalculadoraForm();
+      cambiarPestana("negocios");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function extender30DiasNegocio(storeId) {
+      const idx = negocios.findIndex(n => (n.storeId || n.id) === storeId);
+      if (idx < 0) return;
+      const neg = negocios[idx];
+      const baseMs = Math.max(Date.now(), Number(neg.lockDateMs || neg.paidUntil || neg.trialEndsAt || Date.now()));
+      const nuevoVencMs = baseMs + (30 * 24 * 60 * 60 * 1000);
+
+      neg.paidUntil = nuevoVencMs;
+      neg.lockDateMs = nuevoVencMs;
+      neg.bloqueadoManual = false;
+      neg.suspended = false;
+      neg.status = "active";
+      neg.motivoBloqueo = "";
+      neg.suspensionReason = "";
+
+      guardarLocal();
+      renderNegocios();
+      actualizarKpis();
+
+      if (navigator.onLine && typeof window.guardarCobroNegocioNube === "function") {
+        await window.guardarCobroNegocioNube(
+          storeId,
+          {
+            paidUntil: nuevoVencMs,
+            lockDateMs: nuevoVencMs,
+            bloqueadoManual: false,
+            suspended: false,
+            status: "active",
+            motivoBloqueo: "",
+            suspensionReason: ""
+          },
+          {
+            lockDateMs: nuevoVencMs,
+            lockDateISO: new Date(nuevoVencMs).toISOString(),
+            bloqueadoManual: false,
+            motivoBloqueo: "",
+            planId: neg.planId || "plan1",
+            extraEmployees: neg.extraEmployees || 0
+          }
+        );
+      }
+
+      mostrarAviso(
+        `Vigencia de "${neg.nombre}" extendida 30 días hasta ${new Date(nuevoVencMs).toLocaleString()}.`,
+        "Suscripción Renovada"
+      );
+    }
+
+    async function alternarBloqueoManual(storeId) {
+      const idx = negocios.findIndex(n => (n.storeId || n.id) === storeId);
+      if (idx < 0) return;
+      const neg = negocios[idx];
+      const bloquear = !(neg.bloqueadoManual || neg.suspended);
+      neg.bloqueadoManual = bloquear;
+      neg.suspended = bloquear;
+      neg.status = bloquear ? "disabled" : (Date.now() >= Number(neg.lockDateMs || 0) ? "expired" : "active");
+      if (!bloquear) {
+        neg.motivoBloqueo = "";
+        neg.suspensionReason = "";
+      } else if (!neg.motivoBloqueo) {
+        neg.motivoBloqueo = "Suspendido desde Control de Cobros";
+      }
+
+      guardarLocal();
+      renderNegocios();
+      actualizarKpis();
+
+      if (navigator.onLine && typeof window.guardarCobroNegocioNube === "function") {
+        await window.guardarCobroNegocioNube(
+          storeId,
+          {
+            bloqueadoManual: bloquear,
+            suspended: bloquear,
+            status: neg.status,
+            motivoBloqueo: neg.motivoBloqueo,
+            suspensionReason: bloquear ? neg.motivoBloqueo : ""
+          },
+          {
+            bloqueadoManual: bloquear,
+            motivoBloqueo: neg.motivoBloqueo
+          }
+        );
+      }
+
+      mostrarAviso(
+        bloquear ? `Negocio "${neg.nombre}" inhabilitado.` : `Negocio "${neg.nombre}" habilitado nuevamente.`,
+        "Estado Actualizado"
+      );
+    }
+
+    function actualizarKpis() {
+      document.getElementById("kpi-total-negocios").innerText = negocios.length;
+      let activos = 0;
+      let vencidos = 0;
+      let ingresoUsd = 0;
+
+      negocios.forEach((n) => {
+        const est = evaluarEstadoNegocio(n);
+        if (est.clave === "activo_prueba" || est.clave === "por_vencer") activos++;
+        if (est.clave === "vencido" || est.clave === "inhabilitado") vencidos++;
+        ingresoUsd += calcularMensualidadUsd(n.planId, n.extraEmployees);
+      });
+
+      document.getElementById("kpi-activos").innerText = activos;
+      document.getElementById("kpi-vencidos").innerText = vencidos;
+      document.getElementById("kpi-ingreso-usd").innerText = `$${ingresoUsd.toFixed(2)}`;
+
+      const pendientesPago = solicitudesPago.filter(s => !s.status || s.status === "pending").length;
+      document.getElementById("badge-pagos-pendientes").innerText = pendientesPago;
+    }
+
+    function renderNegocios() {
+      const cont = document.getElementById("lista-negocios");
+      if (!cont) return;
+      const q = (document.getElementById("filtro-texto")?.value || "").trim().toLowerCase();
+      const estadoFiltro = document.getElementById("filtro-estado")?.value || "todos";
+
+      const filtrados = negocios.filter((n) => {
+        const est = evaluarEstadoNegocio(n);
+        if (estadoFiltro !== "todos" && est.clave !== estadoFiltro) return false;
+        if (!q) return true;
+        return (
+          String(n.storeId || "").toLowerCase().includes(q) ||
+          String(n.nombre || "").toLowerCase().includes(q) ||
+          String(n.docIdentidad || "").toLowerCase().includes(q) ||
+          String(n.ownerEmail || "").toLowerCase().includes(q)
+        );
+      });
+
+      if (filtrados.length === 0) {
+        cont.innerHTML = `<p class="text-xs text-slate-400 text-center py-5">No hay negocios que coincidan con el filtro.</p>`;
+        return;
+      }
+
+      cont.innerHTML = filtrados.map((n) => {
+        const est = evaluarEstadoNegocio(n);
+        const plan = PLANES[n.planId] || PLANES.plan1;
+        const extras = Math.max(0, parseInt(n.extraEmployees || 0, 10) || 0);
+        const usdMes = calcularMensualidadUsd(n.planId, extras);
+        const tasa = obtenerTasaEfectiva(n);
+        const bsMes = tasa > 0 ? ` • Bs. ${(usdMes * tasa).toFixed(2)}` : "";
+        const vencTexto = est.vencMs > 0 ? new Date(est.vencMs).toLocaleString() : "Sin fecha";
+        const estaBloqueado = !!(n.bloqueadoManual || n.suspended);
+
+        return `
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h3 class="text-xs font-black text-slate-900 truncate">${n.nombre}</h3>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${est.clase}">${est.etiqueta}</span>
+                </div>
+                <p class="text-[10px] font-mono text-slate-500 mt-0.5">ID: ${n.storeId}${n.docIdentidad ? " • " + n.docIdentidad : ""}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-black text-blue-950">$${usdMes.toFixed(2)}/mes</p>
+                <p class="text-[10px] font-bold text-slate-600">${plan.nombre}${extras > 0 ? ` (+${extras} extra)` : ""}${bsMes}</p>
+              </div>
+            </div>
+
+            <div class="text-[11px] text-slate-600 flex flex-wrap justify-between gap-1 bg-white px-2.5 py-1.5 rounded-xl border border-slate-100">
+              <span><b>Vence:</b> ${vencTexto}</span>
+              ${n.ownerEmail ? `<span class="truncate">${n.ownerEmail}</span>` : ""}
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="extender30DiasNegocio('${n.storeId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
+                ✅ Renovar +30 días
+              </button>
+              <button type="button" onclick="cargarNegocioEnFormulario('${n.storeId}')" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
+                ✏️ Editar Plan/Fecha
+              </button>
+              <button type="button" onclick="alternarBloqueoManual('${n.storeId}')" class="${estaBloqueado ? "bg-amber-500 text-slate-950" : "bg-red-50 text-red-700 border border-red-200"} font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
+                ${estaBloqueado ? "🔓 Habilitar" : "🔒 Inhabilitar"}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function establecerSolicitudesPago(lista) {
+      solicitudesPago = Array.isArray(lista) ? lista : [];
+      guardarLocal();
+      actualizarKpis();
+      renderSolicitudesPago();
+    }
+
+    function renderSolicitudesPago() {
+      const cont = document.getElementById("lista-solicitudes-pago");
+      if (!cont) return;
+      if (solicitudesPago.length === 0) {
+        cont.innerHTML = `<p class="text-xs text-slate-400 text-center py-5">No hay solicitudes de suscripción registradas aún.</p>`;
+        return;
+      }
+
+      cont.innerHTML = solicitudesPago.map((req) => {
+        const estado = req.status || "pending";
+        const badgeClass = estado === "approved"
+          ? "bg-emerald-100 text-emerald-800"
+          : (estado === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900");
+
+        return `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-black text-slate-900">${req.storeName || "Negocio"} <span class="font-mono text-[10px] text-slate-500">(${req.storeId || "--"})</span></p>
+                <p class="text-[11px] text-blue-900 font-bold">Ref. Pago Móvil: <span class="font-mono bg-white px-2 py-0.5 rounded border">${req.referencia || "--"}</span></p>
+              </div>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${badgeClass}">${estado}</span>
+            </div>
+            <p class="text-[11px] text-slate-600">
+              <b>${req.planNombre || req.planId || "Plan 1"}</b> • Extras: <b>${req.extraEmployees || 0}</b> • Monto: <b>${req.montoUsd || "$6"}</b>${req.montoLocalAprox ? ` (Aprox. Bs. ${Number(req.montoLocalAprox).toFixed(2)})` : ""}
+            </p>
+            ${req.ownerEmail ? `<p class="text-[10px] text-slate-500">Correo: ${req.ownerEmail}</p>` : ""}
+            <div class="flex gap-2 pt-1">
+              <button type="button" onclick="aprobarSolicitudPago('${req.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
+                ✅ Aprobar y Renovar +30d
+              </button>
+              <button type="button" onclick="rechazarSolicitudPago('${req.id}')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
+                ✕ Rechazar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function aprobarSolicitudPago(reqId) {
+      const req = solicitudesPago.find(s => s.id === reqId);
+      if (!req || !req.storeId) return;
+
+      const idx = negocios.findIndex(n => (n.storeId || n.id) === req.storeId);
+      const actual = idx >= 0 ? negocios[idx] : { storeId: req.storeId, nombre: req.storeName || req.storeId, createdAt: Date.now() };
+      const baseMs = Math.max(Date.now(), Number(actual.lockDateMs || actual.paidUntil || actual.trialEndsAt || Date.now()));
+      const nuevoVencMs = baseMs + (30 * 24 * 60 * 60 * 1000);
+      const planId = PLANES[req.planId] ? req.planId : (actual.planId || "plan1");
+      const extraEmployees = req.extraEmployees !== undefined ? Math.max(0, parseInt(req.extraEmployees, 10) || 0) : (actual.extraEmployees || 0);
+
+      const actualizado = {
+        ...actual,
+        id: req.storeId,
+        storeId: req.storeId,
+        nombre: req.storeName || actual.nombre || req.storeId,
+        ownerEmail: req.ownerEmail || actual.ownerEmail || "",
+        planId,
+        extraEmployees,
+        paidUntil: nuevoVencMs,
+        lockDateMs: nuevoVencMs,
+        bloqueadoManual: false,
+        suspended: false,
+        status: "active",
+        motivoBloqueo: "",
+        suspensionReason: ""
+      };
+
+      if (idx >= 0) negocios[idx] = actualizado;
+      else negocios.unshift(actualizado);
+
+      req.status = "approved";
+      guardarLocal();
+      actualizarKpis();
+      renderNegocios();
+      renderSolicitudesPago();
+
+      if (navigator.onLine) {
+        if (typeof window.guardarCobroNegocioNube === "function") {
+          await window.guardarCobroNegocioNube(
+            req.storeId,
+            {
+              planId,
+              extraEmployees,
+              paidUntil: nuevoVencMs,
+              lockDateMs: nuevoVencMs,
+              bloqueadoManual: false,
+              suspended: false,
+              status: "active",
+              motivoBloqueo: "",
+              suspensionReason: ""
+            },
+            {
+              lockDateMs: nuevoVencMs,
+              lockDateISO: new Date(nuevoVencMs).toISOString(),
+              bloqueadoManual: false,
+              motivoBloqueo: "",
+              planId,
+              extraEmployees
+            }
+          );
+        }
+        if (typeof window.marcarSolicitudPagoEstadoNube === "function") {
+          await window.marcarSolicitudPagoEstadoNube(req.id, "approved");
+        }
+      }
+
+      mostrarAviso(`Solicitud aprobada. "${actualizado.nombre}" quedó activo hasta ${new Date(nuevoVencMs).toLocaleString()}.`, "Pago Aprobado");
+    }
+
+    async function rechazarSolicitudPago(reqId) {
+      const req = solicitudesPago.find(s => s.id === reqId);
+      if (!req) return;
+      req.status = "rejected";
+      guardarLocal();
+      actualizarKpis();
+      renderSolicitudesPago();
+      if (navigator.onLine && typeof window.marcarSolicitudPagoEstadoNube === "function") {
+        await window.marcarSolicitudPagoEstadoNube(req.id, "rejected");
+      }
+      mostrarAviso("Solicitud marcada como rechazada.", "Solicitud Actualizada");
+    }
+
+    function fusionarTiendasDesdeNube(remStores) {
+      if (!Array.isArray(remStores) || remStores.length === 0) return;
+      const mapa = new Map();
+      negocios.forEach(n => mapa.set(n.storeId || n.id, n));
+      remStores.forEach((r) => {
+        const sid = r.storeId || r.id;
+        if (!sid) return;
+        const prev = mapa.get(sid) || {};
+        mapa.set(sid, { ...prev, ...r, id: sid, storeId: sid });
+      });
+      negocios = Array.from(mapa.values());
+      guardarLocal();
+      actualizarKpis();
+      renderNegocios();
+    }
+
+    async function sincronizarTodoNube() {
+      if (!navigator.onLine) {
+        return mostrarAviso("Sin conexión a internet. Estás viendo los datos guardados localmente.", "Modo Sin Conexión");
+      }
+      if (typeof window.cargarDatosInicialesNube === "function") {
+        await window.cargarDatosInicialesNube();
+        mostrarAviso("Sincronización con Firebase completada.", "Sincronizado");
+      }
+    }
+
+    function exportarRespaldoJson() {
+      const payload = {
+        app: "Control de Cobros - GestorPro",
+        exportedAt: new Date().toISOString(),
+        tasaGlobalBcv,
+        negocios,
+        solicitudesPago
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `control-cobros-gestorpro-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function cambiarPestana(tab) {
+      ["negocios", "pagos", "planes"].forEach((t) => {
+        const sec = document.getElementById("sec-" + t);
+        const btn = document.getElementById("tab-" + t);
+        if (sec) sec.classList.toggle("hidden", t !== tab);
+        if (btn) btn.classList.toggle("tab-btn-active", t === tab);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      marcarNubeConectada(false);
+      if (tasaGlobalBcv > 0) {
+        document.getElementById("global-tasa-bcv").value = tasaGlobalBcv;
+      }
+      limpiarFormularioNegocio();
+      actualizarReferenciasTablaPlanes();
+      actualizarKpis();
+      renderNegocios();
+      renderSolicitudesPago();
+    });
+
+    window.addEventListener("online", () => {
+      marcarNubeConectada(true);
+      if (typeof window.cargarDatosInicialesNube === "function") {
+        window.cargarDatosInicialesNube();
+      }
+    });
+    window.addEventListener("offline", () => marcarNubeConectada(false));
+  </script>
 </body>
 </html>
