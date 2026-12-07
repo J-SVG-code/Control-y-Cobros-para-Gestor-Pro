@@ -1,4 +1,4 @@
-const CACHE_NAME = 'control-cobros-facil-v4';
+const CACHE_NAME = 'control-cobros-facil-v5';
 const ASSETS = [
   './',
   './index.html',
