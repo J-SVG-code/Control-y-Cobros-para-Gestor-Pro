@@ -140,6 +140,9 @@
         <button type="button" id="tab-usuarios" onclick="cambiarPestana('usuarios')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
           👤 Usuarios (<span id="badge-usuarios">0</span>)
         </button>
+        <button type="button" id="tab-influencers" onclick="cambiarPestana('influencers')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 whitespace-nowrap transition">
+          🌟 Influencers (<span id="badge-influencers">0</span>)
+        </button>
       </nav>
 
       <!-- ==================== ACTIVACIÓN RÁPIDA SEGÚN LO QUE PAGUEN ==================== -->
@@ -278,6 +281,24 @@
         </div>
       </section>
 
+      <!-- ==================== INFLUENCERS Y COMISIONES ==================== -->
+      <section id="sec-influencers" class="space-y-3 hidden">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-black text-slate-900">🌟 Influencers y Comisiones (Primeros 3 Meses)</h2>
+              <p class="text-[11px] text-slate-500">Solo cuentan los pagos reales aprobados (Mes 1, 2 y 3). Envíales su resumen directo por WhatsApp.</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl">
+              <span class="text-[11px] font-bold text-amber-950">Comisión:</span>
+              <input type="number" id="inf-comision-pct" min="1" max="100" value="30" oninput="guardarComisionPct()" class="w-14 p-1 text-xs font-black border border-amber-300 rounded-lg text-center bg-white" />
+              <span class="text-[11px] font-black text-amber-950">%</span>
+            </div>
+          </div>
+          <div id="lista-influencers" class="space-y-2.5"></div>
+        </div>
+      </section>
+
     </main>
 
     <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-500">
@@ -292,7 +313,9 @@
       getFirestore,
       doc,
       setDoc,
+      getDoc,
       getDocs,
+      addDoc,
       collection,
       onSnapshot,
       serverTimestamp
@@ -523,6 +546,32 @@
         (_) => {}
       );
       unsubscribers.push(unsubPagos);
+
+      const unsubRefsUsadas = onSnapshot(
+        collection(db, "used_payment_refs"),
+        (snap) => {
+          const listaRefs = [];
+          snap.forEach((d) => listaRefs.push({ id: d.id, ...d.data() }));
+          if (typeof window.setReferenciasUsadas === "function") {
+            window.setReferenciasUsadas(listaRefs);
+          }
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubRefsUsadas);
+
+      const unsubInfComm = onSnapshot(
+        collection(db, "influencer_commissions"),
+        (snap) => {
+          const listaComm = [];
+          snap.forEach((d) => listaComm.push({ id: d.id, ...d.data() }));
+          if (typeof window.setComisionesInfluencers === "function") {
+            window.setComisionesInfluencers(listaComm);
+          }
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubInfComm);
     }
 
     // Verificar sesión exclusiva del administrador
@@ -682,6 +731,50 @@
         return false;
       }
     };
+
+    window.registrarReferenciaUsadaNube = async function(claveRef, payload) {
+      if (!navigator.onLine || !claveRef || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
+      try {
+        await setDoc(doc(db, "used_payment_refs", claveRef), {
+          ...payload,
+          approvedAt: serverTimestamp()
+        }, { merge: true });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    window.otorgarDescuentoInvitadorNube = async function(inviterStoreId) {
+      if (!navigator.onLine || !inviterStoreId || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
+      try {
+        const lockRef = doc(db, "lock_schedules", inviterStoreId);
+        const storeRef = doc(db, "stores", inviterStoreId);
+        const lockSnap = await getDoc(lockRef);
+        const storeSnap = await getDoc(storeRef);
+        const currLockCredits = lockSnap.exists() ? (parseInt(lockSnap.data().discount50Credits || 0, 10) || 0) : 0;
+        const currStoreCredits = storeSnap.exists() ? (parseInt(storeSnap.data().discount50Credits || 0, 10) || 0) : 0;
+        const nuevoCredits = Math.max(currLockCredits, currStoreCredits) + 1;
+        await setDoc(storeRef, { discount50Credits: nuevoCredits, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(lockRef, { discount50Credits: nuevoCredits, updatedAt: serverTimestamp() }, { merge: true });
+        return nuevoCredits;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    window.registrarComisionInfluencerNube = async function(commObj) {
+      if (!navigator.onLine || !commObj || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
+      try {
+        await addDoc(collection(db, "influencer_commissions"), {
+          ...commObj,
+          createdAt: serverTimestamp()
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
   </script>
 
   <!-- ==================== LÓGICA ==================== -->
@@ -695,8 +788,45 @@
     let negocios = JSON.parse(localStorage.getItem("cc_facil_negocios") || "[]");
     let pagos = JSON.parse(localStorage.getItem("cc_facil_pagos") || "[]");
     let usuariosNube = JSON.parse(localStorage.getItem("cc_facil_usuarios") || "[]");
+    let refsUsadas = JSON.parse(localStorage.getItem("cc_facil_refs_usadas") || "[]");
+    let comisionesInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_comm") || "[]");
+    let comisionPct = parseFloat(localStorage.getItem("cc_facil_inf_pct") || "30") || 30;
     let tasaBcv = parseFloat(localStorage.getItem("cc_facil_tasa") || "0") || 0;
     let planSeleccionado = "plan1";
+
+    function normalizarClaveReferencia(banco, ref) {
+      const b = String(banco || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const r = String(ref || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      return b ? `${b}_${r}` : r;
+    }
+
+    function buscarReferenciaDuplicada(req) {
+      const refLimpia = String((req && req.referencia) || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!refLimpia) return null;
+      const clave = normalizarClaveReferencia(req.bancoOrigen, req.referencia);
+
+      const enNube = refsUsadas.find(u =>
+        u.id === clave ||
+        normalizarClaveReferencia(u.bancoOrigen, u.referencia) === clave ||
+        (String(u.referencia || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") === refLimpia && (!u.bancoOrigen || !req.bancoOrigen || u.bancoOrigen === req.bancoOrigen))
+      );
+      if (enNube) return enNube;
+
+      const enPagos = pagos.find(p =>
+        p.id !== req.id &&
+        p.status === "approved" &&
+        String(p.referencia || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") === refLimpia &&
+        (!p.bancoOrigen || !req.bancoOrigen || p.bancoOrigen === req.bancoOrigen)
+      );
+      return enPagos || null;
+    }
+
+    function guardarComisionPct() {
+      const val = parseFloat(document.getElementById("inf-comision-pct")?.value || "30") || 30;
+      comisionPct = Math.min(100, Math.max(1, val));
+      localStorage.setItem("cc_facil_inf_pct", String(comisionPct));
+      renderInfluencers();
+    }
 
     function mostrarAviso(msg, titulo = "Control de Cobros") {
       document.getElementById("aviso-titulo").innerText = titulo;
@@ -727,6 +857,8 @@
       localStorage.setItem("cc_facil_negocios", JSON.stringify(negocios));
       localStorage.setItem("cc_facil_pagos", JSON.stringify(pagos));
       localStorage.setItem("cc_facil_usuarios", JSON.stringify(usuariosNube));
+      localStorage.setItem("cc_facil_refs_usadas", JSON.stringify(refsUsadas));
+      localStorage.setItem("cc_facil_inf_comm", JSON.stringify(comisionesInfluencers));
       localStorage.setItem("cc_facil_tasa", String(tasaBcv || 0));
       actualizarDatalistIds();
     }
@@ -843,7 +975,7 @@
       }
     });
 
-    async function aplicarActivacion(storeId, nombre, planId, extraEmployees, diasVigencia = 30) {
+    async function aplicarActivacion(storeId, nombre, planId, extraEmployees, diasVigencia = 30, extraStoreFields = {}, extraLockFields = {}) {
       const sid = String(storeId || "").trim().toUpperCase();
       if (!sid) return false;
 
@@ -871,7 +1003,8 @@
         activa: true,
         status: "active",
         motivoBloqueo: "",
-        suspensionReason: ""
+        suspensionReason: "",
+        ...extraStoreFields
       };
 
       if (idx >= 0) negocios[idx] = actualizado;
@@ -897,7 +1030,8 @@
             activa: true,
             status: "active",
             motivoBloqueo: "",
-            suspensionReason: ""
+            suspensionReason: "",
+            ...extraStoreFields
           },
           {
             lockDateMs: nuevoVencMs,
@@ -905,7 +1039,8 @@
             bloqueadoManual: false,
             motivoBloqueo: "",
             planId: pId,
-            extraEmployees: ex
+            extraEmployees: ex,
+            ...extraLockFields
           }
         );
       }
@@ -1018,6 +1153,9 @@
       const pend = pagos.filter(p => !p.status || p.status === "pending").length;
       document.getElementById("badge-pendientes").innerText = pend;
       document.getElementById("badge-usuarios").innerText = usuariosNube.length;
+      const infSet = new Set(negocios.filter(n => n.referralType === "influencer" && n.referredBy).map(n => n.referredBy));
+      const bInf = document.getElementById("badge-influencers");
+      if (bInf) bInf.innerText = infSet.size;
     }
 
     function renderNegocios() {
@@ -1135,6 +1273,18 @@
       }).join("");
     }
 
+    function setReferenciasUsadas(lista) {
+      refsUsadas = Array.isArray(lista) ? lista : [];
+      guardarLocal();
+      renderPagos();
+    }
+
+    function setComisionesInfluencers(lista) {
+      comisionesInfluencers = Array.isArray(lista) ? lista : [];
+      guardarLocal();
+      renderInfluencers();
+    }
+
     function setSolicitudesPago(lista) {
       pagos = Array.isArray(lista) ? lista : [];
       guardarLocal();
@@ -1152,18 +1302,30 @@
 
       cont.innerHTML = pagos.map((p) => {
         const st = p.status || "pending";
+        const dup = st === "pending" ? buscarReferenciaDuplicada(p) : null;
+        const neg = negocios.find(n => (n.storeId || n.id) === p.storeId);
+        const refBy = p.referredBy || (neg && neg.referredBy) || "";
+        const refType = p.referralType || (neg && neg.referralType) || "";
+        const mesProx = ((parseInt((neg && neg.paidMonthsCount) ?? p.paidMonthsCount ?? 0, 10) || 0) + 1);
+        const montoUsdNum = Number(p.montoUsd || 0);
+        const montoBsNum = Number(p.montoBs || p.montoLocalAprox || 0);
+
         return `
-          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+          <div class="p-3 rounded-2xl border ${dup ? "border-red-400 bg-red-50/50" : "border-slate-200 bg-slate-50"} space-y-2 text-xs">
             <div class="flex items-start justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <p class="font-black text-slate-900">${p.storeName || "Negocio"} <span class="font-mono text-[10px] text-slate-500">(${p.storeId || "--"})</span></p>
-                <p class="text-[11px] font-bold text-blue-900">Ref: <span class="font-mono bg-white px-2 py-0.5 rounded border">${p.referencia || "--"}</span></p>
+                <p class="text-[11px] font-bold text-blue-900 mt-0.5">Ref: <span class="font-mono bg-white px-2 py-0.5 rounded border">${p.referencia || "--"}</span></p>
+                <p class="text-[11px] text-slate-700 mt-0.5">🏦 <b>${p.bancoOrigen || "Banco no indicado"}</b> • 📞 <b class="font-mono">${p.telefonoOrigen || "Sin tel."}</b></p>
               </div>
-              <span class="text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${st === "approved" ? "bg-emerald-100 text-emerald-800" : (st === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900")}">${st}</span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full uppercase shrink-0 ${st === "approved" ? "bg-emerald-100 text-emerald-800" : (st === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900")}">${st}</span>
             </div>
+            ${dup ? `<div class="bg-red-100 border border-red-300 text-red-900 px-2.5 py-1.5 rounded-xl text-[11px] font-black">🚨 REFERENCIA DUPLICADA — Ya usada por ${dup.storeId || "otro negocio"}</div>` : ""}
             <p class="text-[11px] text-slate-600">
-              <b>${p.planNombre || p.planId || "Plan 1"}</b> • Extras: <b>${p.extraEmployees || 0}</b> • Monto: <b>${p.montoUsd || "$6"}</b>${p.montoLocalAprox ? ` (~Bs. ${Number(p.montoLocalAprox).toFixed(2)})` : ""}
+              <b>${p.planName || p.planNombre || p.planId || "Plan 1"}</b> • Extras: <b>${p.extraEmployees || 0}</b> • Monto: <b>$${montoUsdNum.toFixed(2)}</b>${montoBsNum ? ` (Bs. ${montoBsNum.toFixed(2)})` : ""}
+              ${p.usedDiscount50 ? ` <span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-black text-[10px]">50% DTO.</span>` : ""}
             </p>
+            ${refBy ? `<p class="text-[10px] font-bold text-indigo-800 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">${refType === "influencer" ? "🌟 Influencer" : "🎁 Invitado por"}: <b>${refBy}</b> • Pago #${mesProx}${refType === "influencer" ? (mesProx <= 3 ? " (Aplica comisión)" : " (Pasó 3 meses, sin comisión)") : ""}</p>` : ""}
             <div class="flex gap-2">
               <button type="button" onclick="aprobarPago('${p.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[11px]">
                 ✅ Aprobar y Activar (+30d)
@@ -1180,20 +1342,170 @@
     async function aprobarPago(reqId) {
       const req = pagos.find(x => x.id === reqId);
       if (!req || !req.storeId) return;
+
+      const dup = buscarReferenciaDuplicada(req);
+      if (dup) {
+        return mostrarAviso(
+          `Esta referencia (${req.referencia}) ya fue aprobada anteriormente en ${dup.storeId || "otro negocio"} (${dup.bancoOrigen || ""}). No se puede aprobar dos veces.`,
+          "🚨 Referencia Duplicada"
+        );
+      }
+
+      const neg = negocios.find(n => (n.storeId || n.id) === req.storeId) || {};
+      const nuevoPaidMonths = (parseInt(neg.paidMonthsCount || req.paidMonthsCount || 0, 10) || 0) + 1;
+      const currCredits = parseInt(neg.discount50Credits || 0, 10) || 0;
+      const nuevosCredits = req.usedDiscount50 ? Math.max(0, currCredits - 1) : currCredits;
+
+      const refBy = req.referredBy || neg.referredBy || "";
+      const refType = req.referralType || neg.referralType || "";
+      let rewardGranted = Boolean(neg.rewardGranted);
+
+      const extraStoreFields = {
+        paidMonthsCount: nuevoPaidMonths,
+        discount50Credits: nuevosCredits
+      };
+      const extraLockFields = {
+        paidMonthsCount: nuevoPaidMonths,
+        discount50Credits: nuevosCredits
+      };
+
+      // Si fue invitado por otro usuario y es su 1er pago real -> dar 1 mes al 50% al invitador
+      if (refType === "user" && refBy && !rewardGranted && nuevoPaidMonths === 1) {
+        rewardGranted = true;
+        extraStoreFields.rewardGranted = true;
+        if (navigator.onLine && typeof window.otorgarDescuentoInvitadorNube === "function") {
+          await window.otorgarDescuentoInvitadorNube(refBy);
+        }
+      }
+
       await aplicarActivacion(
         req.storeId,
         req.storeName || req.storeId,
         req.planId || "plan1",
         req.extraEmployees || 0,
-        30
+        30,
+        extraStoreFields,
+        extraLockFields
       );
+
+      // Registrar referencia única anti-duplicados
+      const claveRef = normalizarClaveReferencia(req.bancoOrigen, req.referencia);
+      const refObj = {
+        id: claveRef,
+        storeId: req.storeId,
+        storeName: req.storeName || req.storeId,
+        bancoOrigen: req.bancoOrigen || "",
+        telefonoOrigen: req.telefonoOrigen || "",
+        referencia: req.referencia || "",
+        montoUsd: Number(req.montoUsd || 0)
+      };
+      refsUsadas.unshift(refObj);
+      if (navigator.onLine && typeof window.registrarReferenciaUsadaNube === "function") {
+        await window.registrarReferenciaUsadaNube(claveRef, refObj);
+      }
+
+      // Si viene de influencer y está entre mes 1 y 3 -> registrar comisión
+      if (refType === "influencer" && refBy && nuevoPaidMonths <= 3) {
+        const commObj = {
+          influencerCode: refBy,
+          storeId: req.storeId,
+          storeName: req.storeName || req.storeId,
+          mesNumero: nuevoPaidMonths,
+          montoPagadoUsd: Number(req.montoUsd || 0)
+        };
+        comisionesInfluencers.unshift(commObj);
+        if (navigator.onLine && typeof window.registrarComisionInfluencerNube === "function") {
+          await window.registrarComisionInfluencerNube(commObj);
+        }
+      }
+
       req.status = "approved";
       guardarLocal();
       actualizarKpis();
       renderPagos();
+      renderInfluencers();
       if (navigator.onLine && typeof window.actualizarEstadoPagoNube === "function") {
         await window.actualizarEstadoPagoNube(req.id, "approved");
       }
+    }
+
+    function renderInfluencers() {
+      const cont = document.getElementById("lista-influencers");
+      if (!cont) return;
+      const inpPct = document.getElementById("inf-comision-pct");
+      if (inpPct && document.activeElement !== inpPct) inpPct.value = comisionPct;
+
+      const grupos = {};
+      negocios.forEach((n) => {
+        if (n.referralType === "influencer" && n.referredBy) {
+          const code = String(n.referredBy).trim().toUpperCase();
+          if (!grupos[code]) grupos[code] = { code, registrados: 0, activosPagados: 0, totalUsd: 0, detalles: [] };
+          grupos[code].registrados += 1;
+        }
+      });
+
+      comisionesInfluencers.forEach((c) => {
+        const code = String(c.influencerCode || "").trim().toUpperCase();
+        if (!code) return;
+        if (!grupos[code]) grupos[code] = { code, registrados: 0, activosPagados: 0, totalUsd: 0, detalles: [] };
+        grupos[code].activosPagados += 1;
+        grupos[code].totalUsd += Number(c.montoPagadoUsd || 0);
+        grupos[code].detalles.push(c);
+      });
+
+      const lista = Object.values(grupos);
+      if (lista.length === 0) {
+        cont.innerHTML = `<p class="text-xs text-slate-400 text-center py-5">Aún no hay negocios registrados con código de influencer.</p>`;
+        return;
+      }
+
+      cont.innerHTML = lista.map((g) => {
+        const comisionUsd = g.totalUsd * (comisionPct / 100);
+        const comisionBs = tasaBcv > 0 ? comisionUsd * tasaBcv : 0;
+        const m1 = g.detalles.filter(d => d.mesNumero === 1).length;
+        const m2 = g.detalles.filter(d => d.mesNumero === 2).length;
+        const m3 = g.detalles.filter(d => d.mesNumero === 3).length;
+        return `
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-black text-slate-900">🌟 Código: <span class="font-mono text-blue-900">${g.code}</span></p>
+                <p class="text-[11px] text-slate-600">Registrados: <b>${g.registrados}</b> • Pagos comisionables: <b>${g.activosPagados}</b> (M1: ${m1}, M2: ${m2}, M3: ${m3})</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs font-black text-emerald-700">Comisión (${comisionPct}%): $${comisionUsd.toFixed(2)}</p>
+                <p class="text-[10px] font-bold text-slate-500">${comisionBs > 0 ? `Bs. ${comisionBs.toFixed(2)}` : `Total base: $${g.totalUsd.toFixed(2)}`}</p>
+              </div>
+            </div>
+            <button type="button" onclick="enviarResumenInfluencerWA('${g.code}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">
+              📲 Enviar Resumen por WhatsApp al Influencer
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function enviarResumenInfluencerWA(code) {
+      const regs = negocios.filter(n => n.referralType === "influencer" && String(n.referredBy || "").toUpperCase() === code).length;
+      const comms = comisionesInfluencers.filter(c => String(c.influencerCode || "").toUpperCase() === code);
+      const totalUsd = comms.reduce((a, b) => a + Number(b.montoPagadoUsd || 0), 0);
+      const comUsd = totalUsd * (comisionPct / 100);
+      const comBs = tasaBcv > 0 ? comUsd * tasaBcv : 0;
+      const m1 = comms.filter(d => d.mesNumero === 1).length;
+      const m2 = comms.filter(d => d.mesNumero === 2).length;
+      const m3 = comms.filter(d => d.mesNumero === 3).length;
+
+      const msg =
+        `Hola 👋, aquí tienes tu resumen actualizado de GestorPro (Código: ${code}):
+` +
+        `• Negocios registrados con tu código: ${regs}
+` +
+        `• Pagos aprobados (Mes 1: ${m1}, Mes 2: ${m2}, Mes 3: ${m3})
+` +
+        `• Total facturado por tus referidos: $${totalUsd.toFixed(2)} USD
+` +
+        `• Tu comisión (${comisionPct}%): $${comUsd.toFixed(2)} USD${comBs > 0 ? ` (aprox. Bs. ${comBs.toFixed(2)} a tasa BCV)` : ""}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
     async function rechazarPago(reqId) {
@@ -1220,6 +1532,7 @@
       guardarLocal();
       actualizarKpis();
       renderNegocios();
+      renderInfluencers();
     }
 
     async function sincronizarTodoNube() {
@@ -1251,7 +1564,7 @@
     }
 
     function cambiarPestana(tab) {
-      ["cobrar", "pagos", "usuarios"].forEach((t) => {
+      ["cobrar", "pagos", "usuarios", "influencers"].forEach((t) => {
         document.getElementById("sec-" + t)?.classList.toggle("hidden", t !== tab);
         document.getElementById("tab-" + t)?.classList.toggle("tab-btn-active", t === tab);
       });
@@ -1269,6 +1582,7 @@
       renderNegocios();
       renderUsuarios();
       renderPagos();
+      renderInfluencers();
     });
 
     window.addEventListener("online", () => {
