@@ -231,6 +231,32 @@
               </div>
             </div>
 
+            <!-- Comprobante del pago (guardado solo en el teléfono para detectar clonados) -->
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-black text-slate-800">4. Comprobante del Pago (Anti-duplicados en el teléfono)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="rap-banco-origen" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-bold">
+                  <option value="">Banco desde donde pagó...</option>
+                  <option value="0102 - Banco de Venezuela">0102 - Banco de Venezuela</option>
+                  <option value="0134 - Banesco">0134 - Banesco</option>
+                  <option value="0105 - Mercantil">0105 - Mercantil</option>
+                  <option value="0108 - BBVA Provincial">0108 - BBVA Provincial</option>
+                  <option value="0191 - BNC">0191 - BNC</option>
+                  <option value="0172 - Bancamiga">0172 - Bancamiga</option>
+                  <option value="0114 - Bancaribe">0114 - Bancaribe</option>
+                  <option value="0115 - Exterior">0115 - Exterior</option>
+                  <option value="0138 - Banco Plaza">0138 - Banco Plaza</option>
+                  <option value="0163 - Banco del Tesoro">0163 - Banco del Tesoro</option>
+                  <option value="0174 - Banplus">0174 - Banplus</option>
+                  <option value="0175 - Bicentenario">0175 - Bicentenario</option>
+                  <option value="Otro">Otro banco</option>
+                </select>
+                <input type="tel" id="rap-tel-origen" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-mono" placeholder="Tel. afiliado al pago" />
+                <input type="text" id="rap-referencia" class="p-2 text-xs border border-slate-300 rounded-xl bg-white font-mono" placeholder="N° Referencia completo" />
+              </div>
+              <p id="rap-dup-alerta" class="hidden text-[11px] font-black text-red-700 bg-red-100 border border-red-300 px-2.5 py-1.5 rounded-xl"></p>
+            </div>
+
             <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-2xl text-sm shadow transition">
               ✅ Activar Plan y Autorizar Empleados Ahora
             </button>
@@ -249,6 +275,21 @@
           </div>
 
           <div id="lista-negocios" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Registro local de pagos (solo en el teléfono, borrable cuando quieras) -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-black text-slate-900">📱 Pagos Registrados en el Teléfono (<span id="count-pagos-locales">0</span>)</h3>
+              <p class="text-[10px] text-slate-500">Se guardan solo en este dispositivo para detectar referencias clonadas.</p>
+            </div>
+            <button type="button" onclick="borrarTodoHistorialLocal()" class="text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 px-2.5 py-1.5 rounded-xl hover:bg-red-100">
+              🗑️ Borrar todo
+            </button>
+          </div>
+          <input type="text" id="buscar-pago-local" oninput="renderPagosLocales()" class="w-full p-2 text-xs border border-slate-300 rounded-xl" placeholder="🔍 Buscar por referencia, teléfono, banco o negocio..." />
+          <div id="lista-pagos-locales" class="space-y-2 max-h-72 overflow-y-auto"></div>
         </div>
       </section>
 
@@ -826,6 +867,90 @@
     let pagos = JSON.parse(localStorage.getItem("cc_facil_pagos") || "[]");
     let usuariosNube = JSON.parse(localStorage.getItem("cc_facil_usuarios") || "[]");
     let refsUsadas = JSON.parse(localStorage.getItem("cc_facil_refs_usadas") || "[]");
+    let registrosPagosLocal = JSON.parse(localStorage.getItem("cc_facil_registros_locales") || "[]");
+
+    function guardarPagosLocalesStorage() {
+      localStorage.setItem("cc_facil_registros_locales", JSON.stringify(registrosPagosLocal));
+      renderPagosLocales();
+    }
+
+    function buscarPagoClonadoLocal(banco, tel, ref) {
+      const refLimpia = String(ref || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!refLimpia) return null;
+      const bLimpio = String(banco || "").trim().toUpperCase();
+      const tLimpio = String(tel || "").replace(/\D/g, "");
+
+      return registrosPagosLocal.find((r) => {
+        const rRef = String(r.referencia || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (rRef !== refLimpia) return false;
+        const rBanco = String(r.bancoOrigen || "").trim().toUpperCase();
+        const rTel = String(r.telefonoOrigen || "").replace(/\D/g, "");
+        const mismoBanco = !bLimpio || !rBanco || bLimpio === rBanco;
+        const mismoTel = !tLimpio || !rTel || tLimpio === rTel;
+        return mismoBanco && mismoTel;
+      }) || null;
+    }
+
+    function registrarPagoLocal(item) {
+      registrosPagosLocal.unshift({
+        id: "LOC-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        storeId: item.storeId || "",
+        nombre: item.nombre || item.storeId || "",
+        bancoOrigen: item.bancoOrigen || "",
+        telefonoOrigen: item.telefonoOrigen || "",
+        referencia: item.referencia || "",
+        monto: item.monto || "",
+        fecha: Date.now()
+      });
+      guardarPagosLocalesStorage();
+    }
+
+    function borrarPagoLocal(id) {
+      registrosPagosLocal = registrosPagosLocal.filter(r => r.id !== id);
+      guardarPagosLocalesStorage();
+    }
+
+    function borrarTodoHistorialLocal() {
+      if (registrosPagosLocal.length === 0) return;
+      registrosPagosLocal = [];
+      guardarPagosLocalesStorage();
+      mostrarAviso("Historial local de pagos borrado del teléfono.", "Limpieza Completa");
+    }
+
+    function renderPagosLocales() {
+      const cont = document.getElementById("lista-pagos-locales");
+      const cntEl = document.getElementById("count-pagos-locales");
+      if (cntEl) cntEl.innerText = registrosPagosLocal.length;
+      if (!cont) return;
+
+      const q = (document.getElementById("buscar-pago-local")?.value || "").trim().toLowerCase();
+      const lista = registrosPagosLocal.filter((r) => {
+        if (!q) return true;
+        return (
+          String(r.referencia || "").toLowerCase().includes(q) ||
+          String(r.telefonoOrigen || "").toLowerCase().includes(q) ||
+          String(r.bancoOrigen || "").toLowerCase().includes(q) ||
+          String(r.nombre || "").toLowerCase().includes(q) ||
+          String(r.storeId || "").toLowerCase().includes(q)
+        );
+      });
+
+      if (lista.length === 0) {
+        cont.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-3">Sin comprobantes guardados en el teléfono.</p>`;
+        return;
+      }
+
+      cont.innerHTML = lista.map((r) => `
+        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-[11px]">
+          <div class="min-w-0">
+            <p class="font-black text-slate-900 truncate">${r.nombre} <span class="font-mono text-[10px] text-slate-500">(${r.storeId})</span></p>
+            <p class="font-mono font-bold text-blue-900">Ref: ${r.referencia}</p>
+            <p class="text-[10px] text-slate-600 truncate">🏦 ${r.bancoOrigen || "Sin banco"} • 📞 ${r.telefonoOrigen || "Sin tel."} • ${new Date(r.fecha).toLocaleDateString()}${r.monto ? " • " + r.monto : ""}</p>
+          </div>
+          <button type="button" onclick="borrarPagoLocal('${r.id}')" class="bg-red-50 text-red-700 border border-red-200 px-2 py-1 rounded-lg text-[10px] font-bold shrink-0">✕</button>
+        </div>
+      `).join("");
+    }
     let comisionesInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_comm") || "[]");
     let perfilesInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_profs") || "[]");
 
@@ -875,6 +1000,9 @@ ${link}`, "Influencer Creado");
         (String(u.referencia || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") === refLimpia && (!u.bancoOrigen || !req.bancoOrigen || u.bancoOrigen === req.bancoOrigen))
       );
       if (enNube) return enNube;
+
+      const enLocal = buscarPagoClonadoLocal(req.bancoOrigen, req.telefonoOrigen, req.referencia);
+      if (enLocal) return enLocal;
 
       const enPagos = pagos.find(p =>
         p.id !== req.id &&
@@ -1123,12 +1251,42 @@ ${link}`, "Influencer Creado");
       const nom = document.getElementById("rap-nombre").value.trim();
       const extras = Math.max(0, parseInt(document.getElementById("rap-extras").value || "0", 10) || 0);
       const dias = Math.max(1, parseInt(document.getElementById("rap-dias").value || "30", 10) || 30);
+      const bancoOrigen = (document.getElementById("rap-banco-origen")?.value || "").trim();
+      const telOrigen = (document.getElementById("rap-tel-origen")?.value || "").trim();
+      const ref = (document.getElementById("rap-referencia")?.value || "").trim();
+      const alertaEl = document.getElementById("rap-dup-alerta");
+      if (alertaEl) alertaEl.classList.add("hidden");
 
       if (!sid || !nom) {
         return mostrarAviso("Escribe el ID y el nombre del negocio.", "Faltan datos");
       }
 
-      await aplicarActivacion(sid, nom, planSeleccionado, extras, dias);
+      if (ref) {
+        const clonado = buscarPagoClonadoLocal(bancoOrigen, telOrigen, ref);
+        if (clonado) {
+          const msgDup = `🚨 PAGO CLONADO: La referencia ${ref} (${clonado.bancoOrigen || "mismo banco"}) ya fue registrada el ${new Date(clonado.fecha).toLocaleDateString()} en "${clonado.nombre}" (${clonado.storeId}).`;
+          if (alertaEl) {
+            alertaEl.innerText = msgDup;
+            alertaEl.classList.remove("hidden");
+          }
+          return mostrarAviso(msgDup, "🚨 Referencia Clonada / Duplicada");
+        }
+      }
+
+      const ok = await aplicarActivacion(sid, nom, planSeleccionado, extras, dias);
+      if (ok && ref) {
+        const usd = totalMensualUsd(planSeleccionado, extras);
+        registrarPagoLocal({
+          storeId: sid,
+          nombre: nom,
+          bancoOrigen,
+          telefonoOrigen: telOrigen,
+          referencia: ref,
+          monto: `$${usd.toFixed(2)}`
+        });
+        document.getElementById("rap-referencia").value = "";
+        document.getElementById("rap-tel-origen").value = "";
+      }
     });
 
     async function sumarEmpleadoExtraDirecto(storeId) {
@@ -1464,6 +1622,14 @@ ${link}`, "Influencer Creado");
         montoUsd: Number(req.montoUsd || 0)
       };
       refsUsadas.unshift(refObj);
+      registrarPagoLocal({
+        storeId: req.storeId,
+        nombre: req.storeName || req.storeId,
+        bancoOrigen: req.bancoOrigen || "",
+        telefonoOrigen: req.telefonoOrigen || "",
+        referencia: req.referencia || "",
+        monto: `$${Number(req.montoUsd || 0).toFixed(2)}`
+      });
       if (navigator.onLine && typeof window.registrarReferenciaUsadaNube === "function") {
         await window.registrarReferenciaUsadaNube(claveRef, refObj);
       }
@@ -1664,6 +1830,7 @@ ${link}`, "Influencer Creado");
       renderUsuarios();
       renderPagos();
       renderInfluencers();
+      renderPagosLocales();
     });
 
     window.addEventListener("online", () => {
