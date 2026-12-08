@@ -456,7 +456,11 @@
     function normalizarDocNegocio(docId, data) {
       const d = data || {};
       const sid = String(d.storeId || d.id || docId || "").trim().toUpperCase();
-      const nombre = d.nombre || d.storeName || d.negocio || d.name || sid;
+      let nombre = d.nombre || d.storeName || d.negocio || d.name || sid;
+      const owEmail = String(d.ownerEmail || "").trim().toLowerCase();
+      if (String(nombre).trim() === "Joelvy José Salazar Vargas" && owEmail !== "joelvysalazar@gmail.com") {
+        nombre = d.bizName || d.storeName || (owEmail ? owEmail.split("@")[0] : sid);
+      }
       let planRaw = String(d.planId || d.plan || "plan1").toLowerCase().replace("_", "");
       if (!["plan1", "plan2", "plan3"].includes(planRaw)) planRaw = "plan1";
 
@@ -486,7 +490,11 @@
     function normalizarDocUsuario(docId, data) {
       const d = data || {};
       const uid = String(d.uid || docId || "").trim();
-      const nombre = d.nombre || d.displayName || d.fullName || d.name || d.email || uid;
+      const email = String(d.email || "").trim();
+      let nombre = d.nombre || d.displayName || d.fullName || d.name || email || uid;
+      if (String(nombre).trim() === "Joelvy José Salazar Vargas" && email.toLowerCase() !== "joelvysalazar@gmail.com") {
+        nombre = d.storeName || (email ? email.split("@")[0] : uid);
+      }
       const storeId = String(d.storeId || d.activeStoreId || d.negocioId || "").trim().toUpperCase();
       return {
         ...d,
