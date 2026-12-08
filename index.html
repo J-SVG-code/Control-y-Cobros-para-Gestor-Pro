@@ -1483,7 +1483,7 @@ ${link}`, "Influencer Creado");
         return `
           <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
-              <p class="font-black text-slate-900 truncate">${u.nombre || "Usuario sin nombre"}</p>
+              <p class="font-black text-slate-900 truncate">${(u.nombre === "Joelvy José Salazar Vargas" && String(u.email || "").toLowerCase() !== "joelvysalazar@gmail.com") ? (u.storeName || (u.email ? u.email.split("@")[0] : "Usuario")) : (u.nombre || "Usuario sin nombre")}</p>
               <p class="text-[11px] text-slate-600 truncate">${u.email || "Sin correo"} ${u.telefono ? "• " + u.telefono : ""}</p>
               <p class="text-[10px] font-mono text-slate-400 truncate">UID: ${u.uid} ${u.storeId ? "• Tienda: " + u.storeId : ""}</p>
             </div>
