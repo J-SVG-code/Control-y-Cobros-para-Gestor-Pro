@@ -236,5 +236,15 @@ service cloud.firestore {
       );
       allow delete: if esAdmin();
     }
+
+    // 12. Pagos liquidados al influencer (Admin escribe; Influencer lee solo los suyos)
+    match /influencer_payouts/{payoutId} {
+      allow read: if esAdmin() || (
+        estaAutenticado()
+        && exists(/databases/$(database)/documents/influencer_profiles/$(request.auth.uid))
+        && resource.data.influencerCode == get(/databases/$(database)/documents/influencer_profiles/$(request.auth.uid)).data.code
+      );
+      allow write: if esAdmin();
+    }
   }
 }
