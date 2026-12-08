@@ -642,6 +642,19 @@
         (_) => {}
       );
       unsubscribers.push(unsubInfProfs);
+
+      const unsubInfPayouts = onSnapshot(
+        collection(db, "influencer_payouts"),
+        (snap) => {
+          const listaPay = [];
+          snap.forEach((d) => listaPay.push({ id: d.id, ...d.data() }));
+          if (typeof window.setPayoutsInfluencers === "function") {
+            window.setPayoutsInfluencers(listaPay);
+          }
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubInfPayouts);
     }
 
     // Verificar sesión exclusiva del administrador
@@ -849,6 +862,19 @@
       return code;
     };
 
+    window.registrarPayoutInfluencerNube = async function(payoutObj) {
+      if (!navigator.onLine || !payoutObj || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
+      try {
+        await addDoc(collection(db, "influencer_payouts"), {
+          ...payoutObj,
+          createdAt: serverTimestamp()
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
     window.registrarComisionInfluencerNube = async function(commObj) {
       if (!navigator.onLine || !commObj || !esUsuarioAdminAutorizado(auth.currentUser)) return false;
       try {
@@ -961,6 +987,78 @@
     }
     let comisionesInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_comm") || "[]");
     let perfilesInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_profs") || "[]");
+    let payoutsInfluencers = JSON.parse(localStorage.getItem("cc_facil_inf_payouts") || "[]");
+
+    function setPayoutsInfluencers(lista) {
+      payoutsInfluencers = Array.isArray(lista) ? lista : [];
+      localStorage.setItem("cc_facil_inf_payouts", JSON.stringify(payoutsInfluencers));
+      renderInfluencers();
+    }
+
+    function formatearTelWA(tel) {
+      let clean = String(tel || "").replace(/\D/g, "");
+      if (!clean) return "";
+      if (clean.startsWith("0") && clean.length === 11) clean = "58" + clean.slice(1);
+      else if (clean.length === 10 && clean.startsWith("4")) clean = "58" + clean;
+      return clean;
+    }
+
+    function copiarDatosBancoInfluencer(code) {
+      const p = perfilesInfluencers.find(x => String(x.code || "").toUpperCase() === code);
+      if (!p || !p.pagoInfo) return mostrarAviso("Este influencer aún no cargó sus datos bancarios.", "Sin Datos");
+      const pi = p.pagoInfo;
+      const texto =
+        `Banco: ${pi.banco || "--"}\n` +
+        `Tipo: ${pi.tipoCuenta || "Corriente"}\n` +
+        `Cuenta: ${pi.cuenta || "--"}\n` +
+        `Cédula/RIF: ${pi.ci || "--"}\n` +
+        `Titular: ${pi.titular || p.nombre || "--"}${pi.telBanco ? "\nTel. Banco: " + pi.telBanco : ""}`;
+      navigator.clipboard.writeText(texto).then(() => {
+        mostrarAviso(texto, "📋 Datos Bancarios Copiados");
+      }).catch(() => {
+        mostrarAviso(texto, "Datos Bancarios");
+      });
+    }
+
+    async function confirmarPagoInfluencer(code) {
+      const inpMonto = document.getElementById(`inf-pay-usd-${code}`);
+      const inpRef = document.getElementById(`inf-pay-ref-${code}`);
+      const montoUsd = parseFloat(inpMonto?.value || "0");
+      const referencia = (inpRef?.value || "").trim();
+      if (isNaN(montoUsd) || montoUsd <= 0) {
+        return mostrarAviso("Ingresa un monto en USD válido para confirmar el pago.", "Monto Inválido");
+      }
+
+      const montoBs = tasaBcv > 0 ? montoUsd * tasaBcv : 0;
+      const prof = perfilesInfluencers.find(x => String(x.code || "").toUpperCase() === code) || {};
+      const payoutObj = {
+        influencerCode: code,
+        influencerNombre: prof.nombre || code,
+        montoUsd,
+        montoBs,
+        referencia,
+        fechaMs: Date.now()
+      };
+
+      payoutsInfluencers.unshift(payoutObj);
+      localStorage.setItem("cc_facil_inf_payouts", JSON.stringify(payoutsInfluencers));
+      if (navigator.onLine && typeof window.registrarPayoutInfluencerNube === "function") {
+        await window.registrarPayoutInfluencerNube(payoutObj);
+      }
+
+      if (inpMonto) inpMonto.value = "";
+      if (inpRef) inpRef.value = "";
+      renderInfluencers();
+
+      const msg =
+        `Hola ${prof.nombre || ""} 👋, te confirmo el pago de tu comisión de GestorPro (Código: ${code}):\n` +
+        `• Monto transferido: $${montoUsd.toFixed(2)} USD${montoBs > 0 ? ` (Bs. ${montoBs.toFixed(2)})` : ""}\n` +
+        `${referencia ? `• Referencia: ${referencia}\n` : ""}` +
+        `Ya puedes verlo reflejado en tu portal de influencers.`;
+      const waNum = formatearTelWA(prof.telefono || "");
+      const waUrl = waNum ? `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, "_blank");
+    }
 
     function setPerfilesInfluencers(lista) {
       perfilesInfluencers = Array.isArray(lista) ? lista : [];
@@ -1714,27 +1812,44 @@ ${link}`, "Influencer Creado");
 
       cont.innerHTML = lista.map((g) => {
         const comisionUsd = g.totalUsd * (comisionPct / 100);
-        const comisionBs = tasaBcv > 0 ? comisionUsd * tasaBcv : 0;
+        const pagadoUsd = payoutsInfluencers
+          .filter(p => String(p.influencerCode || "").toUpperCase() === g.code)
+          .reduce((a, b) => a + Number(b.montoUsd || 0), 0);
+        const pendienteUsd = Math.max(0, comisionUsd - pagadoUsd);
+        const pendienteBs = tasaBcv > 0 ? pendienteUsd * tasaBcv : 0;
         const m1 = g.detalles.filter(d => d.mesNumero === 1).length;
         const m2 = g.detalles.filter(d => d.mesNumero === 2).length;
         const m3 = g.detalles.filter(d => d.mesNumero === 3).length;
         return `
-          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5 text-xs">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-black text-slate-900 truncate">🌟 ${g.nombre || g.code} <span class="font-mono text-[11px] text-blue-900 bg-blue-50 px-1.5 py-0.5 rounded">${g.code}</span></p>
-                <p class="text-[11px] text-slate-600">Registrados: <b>${g.registrados}</b> • Pagos: <b>${g.activosPagados}</b> (M1: ${m1}, M2: ${m2}, M3: ${m3})</p>
-                ${g.pagoInfo ? `<p class="text-[10px] font-bold text-slate-700 mt-0.5">🏦 ${g.pagoInfo.metodo === 'transferencia' ? `${g.pagoInfo.banco} (${g.pagoInfo.tipoCuenta || 'Corriente'}) • Cta: ${g.pagoInfo.cuenta} • ${g.pagoInfo.ci}${g.pagoInfo.titular ? ' • ' + g.pagoInfo.titular : ''}` : `PM: ${g.pagoInfo.banco} • ${g.pagoInfo.telefono} • ${g.pagoInfo.ci}`}</p>` : ""}
+                <p class="text-[11px] text-slate-600">Registrados: <b>${g.registrados}</b> • Pagos: <b>${g.activosPagados}</b> (M1: ${m1}, M2: ${m2}, M3: ${m3})${g.telefono ? ` • 📱 ${g.telefono}` : ""}</p>
+                ${g.pagoInfo ? `<p class="text-[10px] font-bold text-slate-700 mt-0.5">🏦 ${g.pagoInfo.metodo === 'transferencia' ? `${g.pagoInfo.banco} (${g.pagoInfo.tipoCuenta || 'Corriente'}) • Cta: ${g.pagoInfo.cuenta} • ${g.pagoInfo.ci}${g.pagoInfo.titular ? ' • ' + g.pagoInfo.titular : ''}${g.pagoInfo.telBanco ? ' • Tel. banco: ' + g.pagoInfo.telBanco : ''}` : `PM: ${g.pagoInfo.banco} • ${g.pagoInfo.telefono} • ${g.pagoInfo.ci}`}</p>` : ""}
                 <p class="text-[10px] font-mono text-slate-400 truncate">Link: https://j-svg-code.github.io/Gestor-de-Negocios-Venezuela/?ref=${g.code}</p>
               </div>
-              <div class="text-right">
-                <p class="text-xs font-black text-emerald-700">Comisión (${comisionPct}%): $${comisionUsd.toFixed(2)}</p>
-                <p class="text-[10px] font-bold text-slate-500">${comisionBs > 0 ? `Bs. ${comisionBs.toFixed(2)}` : `Total base: $${g.totalUsd.toFixed(2)}`}</p>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-black text-emerald-700">Por pagar: $${pendienteUsd.toFixed(2)}</p>
+                <p class="text-[10px] font-bold text-slate-500">${pendienteBs > 0 ? `Bs. ${pendienteBs.toFixed(2)}` : `Ganado: $${comisionUsd.toFixed(2)}`}</p>
+                ${pagadoUsd > 0 ? `<p class="text-[10px] font-bold text-blue-800">Pagado: $${pagadoUsd.toFixed(2)}</p>` : ""}
               </div>
             </div>
-            <button type="button" onclick="enviarResumenInfluencerWA('${g.code}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">
-              📲 Enviar Resumen por WhatsApp al Influencer
-            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="copiarDatosBancoInfluencer('${g.code}')" class="bg-blue-100 hover:bg-blue-200 text-blue-950 font-bold py-2 rounded-xl text-[11px]">
+                📋 Copiar Datos Banco
+              </button>
+              <button type="button" onclick="enviarResumenInfluencerWA('${g.code}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">
+                📲 Resumen WhatsApp
+              </button>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-slate-200 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+              <input type="number" step="0.01" id="inf-pay-usd-${g.code}" value="${pendienteUsd > 0 ? pendienteUsd.toFixed(2) : ''}" class="w-24 p-1.5 text-xs border rounded-lg font-bold" placeholder="$ USD" />
+              <input type="text" id="inf-pay-ref-${g.code}" class="flex-1 min-w-0 p-1.5 text-xs border rounded-lg font-mono" placeholder="Ref. transferencia (opcional)" />
+              <button type="button" onclick="confirmarPagoInfluencer('${g.code}')" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] shrink-0">
+                ✅ Confirmar Pago
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -1760,7 +1875,9 @@ ${link}`, "Influencer Creado");
         `• Total facturado por tus referidos: $${totalUsd.toFixed(2)} USD
 ` +
         `• Tu comisión (${comisionPct}%): $${comUsd.toFixed(2)} USD${comBs > 0 ? ` (aprox. Bs. ${comBs.toFixed(2)} a tasa BCV)` : ""}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+      const prof = perfilesInfluencers.find(x => String(x.code || "").toUpperCase() === code);
+      const waNum = formatearTelWA(prof && prof.telefono ? prof.telefono : "");
+      window.open(waNum ? `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
     async function rechazarPago(reqId) {
