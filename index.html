@@ -214,11 +214,13 @@
             <!-- Días de vigencia -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
               <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">3. Días de activación / renovación</label>
-                <div class="flex gap-1.5">
-                  <button type="button" onclick="setDiasRapido(30)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+30 días</button>
-                  <button type="button" onclick="setDiasRapido(15)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">+15 días</button>
-                  <input type="number" id="rap-dias" min="1" max="365" value="30" oninput="actualizarResumenRapido()" class="w-20 p-2 text-xs font-black border border-slate-300 rounded-xl text-center" />
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">3. Días a sumar o restar (+/-)</label>
+                <div class="flex flex-wrap gap-1.5 items-center">
+                  <button type="button" onclick="setDiasRapido(30)" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-xs font-extrabold text-emerald-900">+30d</button>
+                  <button type="button" onclick="setDiasRapido(15)" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-xs font-extrabold text-emerald-900">+15d</button>
+                  <button type="button" onclick="setDiasRapido(-15)" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-900">-15d</button>
+                  <button type="button" onclick="setDiasRapido(-30)" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-900">-30d</button>
+                  <input type="number" id="rap-dias" min="-365" max="365" value="30" oninput="actualizarResumenRapido()" class="w-20 p-2 text-xs font-black border border-slate-300 rounded-xl text-center" />
                 </div>
               </div>
 
@@ -364,11 +366,18 @@
       setDoc,
       getDoc,
       getDocs,
+      deleteDoc,
       addDoc,
       collection,
+      query,
+      where,
       onSnapshot,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+    import {
+      getFunctions,
+      httpsCallable
+    } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-functions.js";
     import {
       getAuth,
       signInWithEmailAndPassword,
@@ -394,6 +403,8 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const auth = getAuth(app);
+    let functions = null;
+    try { functions = getFunctions(app); } catch (_) {}
 
     const pantallaLogin = document.getElementById("pantalla-login");
     const appPrincipal = document.getElementById("app-principal");
@@ -512,12 +523,23 @@
 
       const mapaStores = new Map();
       const mapaNegocios = new Map();
+      const mapaLocks = new Map();
       let usuariosCache = [];
 
       function publicarNegociosFusionados() {
         const combinado = [];
-        mapaStores.forEach((v) => combinado.push(v));
-        mapaNegocios.forEach((v) => combinado.push(v));
+        mapaStores.forEach((v, k) => {
+          if (v.deleted) return;
+          const lk = mapaLocks.get(k);
+          combinado.push(lk ? {
+            ...v,
+            lockDateMs: Number(lk.lockDateMs || v.lockDateMs || 0),
+            paidUntil: Number(lk.lockDateMs || v.paidUntil || v.lockDateMs || 0),
+            bloqueadoManual: Boolean(lk.bloqueadoManual ?? v.bloqueadoManual),
+            motivoBloqueo: lk.motivoBloqueo || v.motivoBloqueo || ""
+          } : v);
+        });
+        mapaNegocios.forEach((v) => { if (!v.deleted) combinado.push(v); });
 
         // Si existen usuarios con storeId que aún no tienen documento en stores, incluirlos como referencia
         usuariosCache.forEach((u) => {
@@ -573,6 +595,21 @@
         (_) => {}
       );
       unsubscribers.push(unsubNegocios);
+
+      const unsubLocks = onSnapshot(
+        collection(db, "lock_schedules"),
+        (snap) => {
+          mapaLocks.clear();
+          snap.forEach((d) => {
+            const data = d.data() || {};
+            const sid = String(data.storeId || d.id || "").trim().toUpperCase();
+            if (sid) mapaLocks.set(sid, { ...data, storeId: sid });
+          });
+          publicarNegociosFusionados();
+        },
+        (_) => {}
+      );
+      unsubscribers.push(unsubLocks);
 
       const unsubUsers = onSnapshot(
         collection(db, "users"),
@@ -721,7 +758,29 @@
       try {
         const resultados = [];
         const snapStores = await getDocs(collection(db, "stores"));
-        snapStores.forEach((d) => resultados.push(normalizarDocNegocio(d.id, d.data())));
+        snapStores.forEach((d) => {
+          const data = d.data() || {};
+          if (!data.deleted) resultados.push(normalizarDocNegocio(d.id, data));
+        });
+
+        try {
+          const snapLocks = await getDocs(collection(db, "lock_schedules"));
+          snapLocks.forEach((d) => {
+            const lk = d.data() || {};
+            const sid = String(lk.storeId || d.id || "").trim().toUpperCase();
+            if (!sid || lk.deleted) return;
+            const idx = resultados.findIndex(r => r.storeId === sid);
+            if (idx >= 0) {
+              resultados[idx] = {
+                ...resultados[idx],
+                lockDateMs: Number(lk.lockDateMs || resultados[idx].lockDateMs || 0),
+                paidUntil: Number(lk.lockDateMs || resultados[idx].paidUntil || 0),
+                bloqueadoManual: Boolean(lk.bloqueadoManual ?? resultados[idx].bloqueadoManual),
+                motivoBloqueo: lk.motivoBloqueo || resultados[idx].motivoBloqueo || ""
+              };
+            }
+          });
+        } catch (_) {}
 
         try {
           const snapNegocios = await getDocs(collection(db, "negocios"));
@@ -799,6 +858,109 @@
         console.error("Error guardando activación:", err);
         window.marcarSync(false);
         return false;
+      }
+    };
+
+    window.eliminarNegocioNube = async function(storeId) {
+      if (!navigator.onLine || !storeId || !esUsuarioAdminAutorizado(auth.currentUser)) {
+        return { ok: false, authDeleted: false, error: "Sin conexión o sin permisos de administrador." };
+      }
+      const sid = String(storeId).trim().toUpperCase();
+      const ahora = Date.now();
+      const uidsAfectados = new Set();
+
+      try {
+        try {
+          const stSnap = await getDoc(doc(db, "stores", sid));
+          if (stSnap.exists()) {
+            const stData = stSnap.data() || {};
+            if (stData.ownerUid) uidsAfectados.add(String(stData.ownerUid).trim());
+            const perms = stData.employeePermissions || {};
+            Object.keys(perms).forEach(u => { if (u) uidsAfectados.add(String(u).trim()); });
+          }
+        } catch (_) {}
+
+        try {
+          const qUsers = await getDocs(query(collection(db, "users"), where("storeId", "==", sid)));
+          qUsers.forEach(d => uidsAfectados.add(d.id));
+        } catch (_) {}
+
+        try {
+          const qUsersAlt = await getDocs(query(collection(db, "users"), where("activeStoreId", "==", sid)));
+          qUsersAlt.forEach(d => uidsAfectados.add(d.id));
+        } catch (_) {}
+
+        // 1. Marcar deleted: true primero para cerrar sesión en todos los dispositivos conectados en tiempo real
+        await Promise.allSettled([
+          setDoc(doc(db, "stores", sid), { deleted: true, deletedAt: ahora, bloqueadoManual: true, suspended: true, status: "deleted" }, { merge: true }),
+          setDoc(doc(db, "lock_schedules", sid), { deleted: true, deletedAt: ahora, bloqueadoManual: true, motivoBloqueo: "Cuenta eliminada por administración" }, { merge: true }),
+          ...Array.from(uidsAfectados).map(uid => setDoc(doc(db, "users", uid), { deleted: true, deletedAt: ahora }, { merge: true }))
+        ]);
+
+        await new Promise(r => setTimeout(r, 450));
+
+        // 2. Eliminar documentos de colecciones relacionadas
+        const coleccionesPorStore = ["join_requests", "product_images", "subscription_requests"];
+        for (const colName of coleccionesPorStore) {
+          try {
+            const snap = await getDocs(query(collection(db, colName), where("storeId", "==", sid)));
+            await Promise.allSettled(snap.docs.map(d => deleteDoc(d.ref)));
+          } catch (_) {}
+        }
+
+        await Promise.allSettled([
+          deleteDoc(doc(db, "stores", sid)),
+          deleteDoc(doc(db, "lock_schedules", sid)),
+          deleteDoc(doc(db, "negocios", sid)),
+          ...Array.from(uidsAfectados).map(uid => deleteDoc(doc(db, "users", uid)))
+        ]);
+
+        // 3. Intentar eliminar también de Firebase Authentication si existe Cloud Function desplegada
+        let authDeleted = false;
+        if (functions && uidsAfectados.size > 0) {
+          try {
+            const fn = httpsCallable(functions, "deleteUserCompletely");
+            await fn({ storeId: sid, uids: Array.from(uidsAfectados) });
+            authDeleted = true;
+          } catch (_) {
+            authDeleted = false;
+          }
+        }
+
+        window.marcarSync(true);
+        return { ok: true, authDeleted, uids: Array.from(uidsAfectados) };
+      } catch (err) {
+        console.error("Error eliminando negocio:", err);
+        window.marcarSync(false);
+        return { ok: false, authDeleted: false, error: err.message || String(err) };
+      }
+    };
+
+    window.eliminarUsuarioNube = async function(uid) {
+      if (!navigator.onLine || !uid || !esUsuarioAdminAutorizado(auth.currentUser)) {
+        return { ok: false, authDeleted: false, error: "Sin conexión o sin permisos." };
+      }
+      const cleanUid = String(uid).trim();
+      try {
+        await setDoc(doc(db, "users", cleanUid), { deleted: true, deletedAt: Date.now() }, { merge: true });
+        await new Promise(r => setTimeout(r, 400));
+        await deleteDoc(doc(db, "users", cleanUid));
+
+        let authDeleted = false;
+        if (functions) {
+          try {
+            const fn = httpsCallable(functions, "deleteUserCompletely");
+            await fn({ uids: [cleanUid] });
+            authDeleted = true;
+          } catch (_) {
+            authDeleted = false;
+          }
+        }
+        window.marcarSync(true);
+        return { ok: true, authDeleted };
+      } catch (err) {
+        console.error("Error eliminando usuario:", err);
+        return { ok: false, authDeleted: false, error: err.message || String(err) };
       }
     };
 
@@ -1279,17 +1441,21 @@ ${link}`, "Influencer Creado");
 
       const idx = negocios.findIndex(n => (n.storeId || n.id) === sid);
       const prev = idx >= 0 ? negocios[idx] : { storeId: sid, nombre: nombre || sid, createdAt: Date.now() };
-      const baseMs = Math.max(Date.now(), Number(prev.lockDateMs || prev.paidUntil || prev.trialEndsAt || Date.now()));
-      const dias = Math.max(0, parseInt(diasVigencia ?? 30, 10) || 0);
+      const parsedDias = parseInt(diasVigencia ?? 30, 10);
+      const dias = Number.isFinite(parsedDias) ? parsedDias : 30;
+      const fechaActualPrev = Number(prev.lockDateMs || prev.paidUntil || prev.trialEndsAt || 0);
+      const baseMs = dias < 0
+        ? (fechaActualPrev > 0 ? fechaActualPrev : Date.now())
+        : Math.max(Date.now(), fechaActualPrev || Date.now());
       const nuevoVencMs = baseMs + (dias * 24 * 60 * 60 * 1000);
+      const sigueVigente = nuevoVencMs > Date.now();
       const pId = PLANES[planId] ? planId : "plan1";
       const ex = Math.max(0, parseInt(extraEmployees || 0, 10) || 0);
       const nomFinal = (nombre || prev.nombre || sid).trim();
+      const userMatch = usuariosNube.find(u => u.storeId === sid);
+      const ownerUidFinal = prev.ownerUid || (userMatch && userMatch.uid) || "";
 
-      const actualizado = {
-        ...prev,
-        id: sid,
-        storeId: sid,
+      const camposEstado = {
         nombre: nomFinal,
         planId: pId,
         extraEmployees: ex,
@@ -1298,11 +1464,20 @@ ${link}`, "Influencer Creado");
         bloqueadoManual: false,
         suspended: false,
         inhabilitada: false,
-        activa: true,
-        status: "active",
+        deleted: false,
+        activa: sigueVigente,
+        status: sigueVigente ? "active" : "expired",
         motivoBloqueo: "",
         suspensionReason: "",
+        ...(ownerUidFinal ? { ownerUid: ownerUidFinal } : {}),
         ...extraStoreFields
+      };
+
+      const actualizado = {
+        ...prev,
+        id: sid,
+        storeId: sid,
+        ...camposEstado
       };
 
       if (idx >= 0) negocios[idx] = actualizado;
@@ -1316,25 +1491,12 @@ ${link}`, "Influencer Creado");
       if (navigator.onLine && typeof window.guardarActivacionNube === "function") {
         syncOk = await window.guardarActivacionNube(
           sid,
-          {
-            nombre: nomFinal,
-            planId: pId,
-            extraEmployees: ex,
-            paidUntil: nuevoVencMs,
-            lockDateMs: nuevoVencMs,
-            bloqueadoManual: false,
-            suspended: false,
-            inhabilitada: false,
-            activa: true,
-            status: "active",
-            motivoBloqueo: "",
-            suspensionReason: "",
-            ...extraStoreFields
-          },
+          camposEstado,
           {
             lockDateMs: nuevoVencMs,
             lockDateISO: new Date(nuevoVencMs).toISOString(),
             bloqueadoManual: false,
+            deleted: false,
             motivoBloqueo: "",
             planId: pId,
             extraEmployees: ex,
@@ -1345,8 +1507,8 @@ ${link}`, "Influencer Creado");
 
       const plan = PLANES[pId];
       mostrarAviso(
-        `Listo: "${nomFinal}" (${sid}) quedó con ${plan.nombre}, ${ex} empleado(s) extra y activo hasta ${new Date(nuevoVencMs).toLocaleDateString()}. ${syncOk ? "Sincronizado en Firebase." : "Guardado local."}`,
-        "Activación Completa"
+        `Listo: "${nomFinal}" (${sid}) quedó con ${plan.nombre}, ${ex} empleado(s) extra y ${sigueVigente ? "ACTIVO" : "VENCIDO"} hasta ${new Date(nuevoVencMs).toLocaleDateString()}. ${syncOk ? "Sincronizado en Firebase." : "Guardado local."}`,
+        sigueVigente ? "Activación Completa" : "Fecha Actualizada"
       );
       return true;
     }
@@ -1356,7 +1518,8 @@ ${link}`, "Influencer Creado");
       const sid = document.getElementById("rap-store-id").value.trim().toUpperCase();
       const nom = document.getElementById("rap-nombre").value.trim();
       const extras = Math.max(0, parseInt(document.getElementById("rap-extras").value || "0", 10) || 0);
-      const dias = Math.max(1, parseInt(document.getElementById("rap-dias").value || "30", 10) || 30);
+      const rawDias = parseInt(document.getElementById("rap-dias").value, 10);
+      const dias = Number.isFinite(rawDias) ? rawDias : 30;
       const bancoOrigen = (document.getElementById("rap-banco-origen")?.value || "").trim();
       const telOrigen = (document.getElementById("rap-tel-origen")?.value || "").trim();
       const ref = (document.getElementById("rap-referencia")?.value || "").trim();
@@ -1406,6 +1569,62 @@ ${link}`, "Influencer Creado");
       const neg = negocios.find(n => (n.storeId || n.id) === storeId);
       if (!neg) return;
       await aplicarActivacion(storeId, neg.nombre, neg.planId || "plan1", neg.extraEmployees || 0, 30);
+    }
+
+    async function ajustarDiasDirecto(storeId, dias) {
+      const neg = negocios.find(n => (n.storeId || n.id) === storeId);
+      if (!neg) return;
+      await aplicarActivacion(storeId, neg.nombre, neg.planId || "plan1", neg.extraEmployees || 0, dias);
+    }
+
+    async function eliminarNegocioDefinitivo(storeId) {
+      const neg = negocios.find(n => (n.storeId || n.id) === storeId);
+      const nom = neg ? neg.nombre : storeId;
+      if (!confirm(`⚠️ ELIMINAR POR COMPLETO "${nom}" (${storeId})?\n\nSe borrará el negocio, su historial de bloqueo y los usuarios vinculados en Firestore, y se cerrará su sesión automáticamente en todos los dispositivos.`)) return;
+      if (!navigator.onLine || typeof window.eliminarNegocioNube !== "function") {
+        return mostrarAviso("Necesitas conexión a internet para eliminar la cuenta de Firebase.", "Sin Conexión");
+      }
+      const res = await window.eliminarNegocioNube(storeId);
+      if (!res || !res.ok) {
+        return mostrarAviso("No se pudo eliminar completamente: " + ((res && res.error) || "error de permisos"), "Error al Eliminar");
+      }
+      negocios = negocios.filter(n => (n.storeId || n.id) !== storeId);
+      if (Array.isArray(res.uids) && res.uids.length > 0) {
+        usuariosNube = usuariosNube.filter(u => !res.uids.includes(u.uid));
+      }
+      guardarLocal();
+      actualizarKpis();
+      renderNegocios();
+      renderUsuarios();
+      mostrarAviso(
+        res.authDeleted
+          ? `"${nom}" (${storeId}) y sus cuentas fueron eliminados por completo de Firestore y Authentication. Todas sus sesiones se cerraron.`
+          : `"${nom}" (${storeId}) fue eliminado de Firestore y todas sus sesiones en dispositivos vinculados se cerraron. Nota: si el usuario intenta registrarse con el mismo correo y Firebase dice 'correo ya en uso', bórralo también en Firebase Console → Authentication.`,
+        "Cuenta Eliminada"
+      );
+    }
+
+    async function eliminarUsuarioDefinitivo(uid) {
+      const u = usuariosNube.find(x => x.uid === uid);
+      const label = u ? (u.email || u.nombre || uid) : uid;
+      if (!confirm(`⚠️ ELIMINAR USUARIO "${label}"?\n\nSe borrará su registro de Firestore y se cerrará su sesión en GestorPro.`)) return;
+      if (!navigator.onLine || typeof window.eliminarUsuarioNube !== "function") {
+        return mostrarAviso("Necesitas conexión a internet para eliminar el usuario.", "Sin Conexión");
+      }
+      const res = await window.eliminarUsuarioNube(uid);
+      if (!res || !res.ok) {
+        return mostrarAviso("No se pudo eliminar el usuario: " + ((res && res.error) || "error"), "Error");
+      }
+      usuariosNube = usuariosNube.filter(x => x.uid !== uid);
+      guardarLocal();
+      actualizarKpis();
+      renderUsuarios();
+      mostrarAviso(
+        res.authDeleted
+          ? `Usuario "${label}" eliminado por completo de Firestore y Authentication.`
+          : `Usuario "${label}" eliminado de Firestore y su sesión se cerró. Si vuelve a registrarse con el mismo correo y le da error de correo en uso, bórralo en Firebase Console → Authentication.`,
+        "Usuario Eliminado"
+      );
     }
 
     function cargarParaActivar(storeId) {
@@ -1540,7 +1759,13 @@ ${link}`, "Influencer Creado");
 
             <div class="flex flex-wrap gap-1.5">
               <button type="button" onclick="renovar30Directo('${n.storeId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
-                ✅ +30 días
+                ✅ +30d
+              </button>
+              <button type="button" onclick="ajustarDiasDirecto('${n.storeId}', 15)" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
+                +15d
+              </button>
+              <button type="button" onclick="ajustarDiasDirecto('${n.storeId}', -15)" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
+                -15d
               </button>
               <button type="button" onclick="sumarEmpleadoExtraDirecto('${n.storeId}')" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
                 ➕ 1 Extra (+$2)
@@ -1550,6 +1775,9 @@ ${link}`, "Influencer Creado");
               </button>
               <button type="button" onclick="alternarBloqueo('${n.storeId}')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
                 ${bloq ? "🔓 Desbloquear" : "🔒 Bloquear"}
+              </button>
+              <button type="button" onclick="eliminarNegocioDefinitivo('${n.storeId}')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
+                🗑️ Eliminar
               </button>
             </div>
           </div>
@@ -1593,9 +1821,14 @@ ${link}`, "Influencer Creado");
               <p class="text-[11px] text-slate-600 truncate">${u.email || "Sin correo"} ${u.telefono ? "• " + u.telefono : ""}</p>
               <p class="text-[10px] font-mono text-slate-400 truncate">UID: ${u.uid} ${u.storeId ? "• Tienda: " + u.storeId : ""}</p>
             </div>
-            <button type="button" onclick="prepararUsuarioParaActivar('${u.uid}')" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">
-              ⚡ Activar
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="prepararUsuarioParaActivar('${u.uid}')" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
+                ⚡ Activar
+              </button>
+              <button type="button" onclick="eliminarUsuarioDefinitivo('${u.uid}')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px]">
+                🗑️
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -1898,7 +2131,8 @@ ${link}`, "Influencer Creado");
       rem.forEach((r) => {
         const sid = r.storeId || r.id;
         if (!sid) return;
-        mapa.set(sid, { ...r, id: sid, storeId: sid });
+        const prev = mapa.get(sid) || {};
+        mapa.set(sid, { ...prev, ...r, id: sid, storeId: sid });
       });
       negocios = Array.from(mapa.values());
       guardarLocal();
